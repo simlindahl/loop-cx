@@ -364,7 +364,8 @@ try:
     button(reachable_button("race-finish", "Finish"), "Finish", tap=True)
     capture("race-saved", "Saved on this device")
     button(reachable_button("race-view-run", "View run"), "View run", tap=True)
-    reachable_text("race-stored-clock", "Race time")
+    reachable_button("race-stored-details", "Run details")
+    reachable_text("race-stored-clock", "race time")
     adb("shell", "am", "force-stop", PACKAGE)
     with tempfile.TemporaryDirectory() as temporary:
         db_path = Path(temporary) / "synthetic.db"
