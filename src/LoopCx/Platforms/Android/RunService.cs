@@ -482,18 +482,24 @@ public sealed partial class RunService : Service, ILocationListener
         }
         saveBuffer.Save(journal.Commit, explicitRetry);
         var publishedSnapshot = CreateSnapshot() with { Storage = saveBuffer.Status };
+        var savedFinish = session.IsFinished && saveBuffer.Status.State == "saved";
         Snapshot = publishedSnapshot;
         PublishAudio(publishedSnapshot);
-        ((NotificationManager)GetSystemService(NotificationService)!).Notify(NotificationId, BuildNotification());
+
+        if (!savedFinish)
+        {
+            ((NotificationManager)GetSystemService(NotificationService)!).Notify(NotificationId, BuildNotification());
+        }
+
 #if DEBUG
         if (session.IsFinished && OperatingSystem.IsAndroidVersionAtLeast(33)) nativeProbe?.Stop();
 #endif
-        finishLogged |= session.IsFinished && saveBuffer.Status.State == "saved";
+        finishLogged |= savedFinish;
         Changed?.Invoke();
 #if DEBUG
         LogSmokeSnapshot(publishedSnapshot);
 #endif
-        if (session.IsFinished && saveBuffer.Status.State == "saved")
+        if (savedFinish)
         {
             if (!finishExportScheduled) { finishExportScheduled = true; HealthConnectScheduling.Resume(); }
             StopSelf();
