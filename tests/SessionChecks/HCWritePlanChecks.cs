@@ -24,7 +24,7 @@ internal static class HCWritePlanChecks
                 SchemaVersion = 1,
                 Snapshot = new { Phase = "Finished", Statistics = new { Version = 1, HasSyntheticTime = synthetic, Total = new { MeasuredMetres = 123.5, KnownGpsActiveTime = TimeSpan.FromSeconds(35), UnknownGpsActiveTime = TimeSpan.FromSeconds(5) } } },
                 Plan = plan,
-                Completed = plan.Select(phase => new CompletedPhase(phase, phase.Duration)).ToArray(),
+                Completed = plan.Select(phase => new CompletedPhase(phase, phase.Duration!.Value)).ToArray(),
                 TotalActiveTime = TimeSpan.FromSeconds(40),
                 PhaseBoundaries = boundaries,
                 StartContext = context ? new RunStartContext("Europe/Stockholm", 3600, 1000) : null
@@ -74,7 +74,7 @@ internal static class HCWritePlanChecks
                 SchemaVersion = 1,
                 Snapshot = new { Phase = "Finished", Statistics = (RunStatisticsState?)null },
                 Plan = plan,
-                Completed = plan.Select(phase => new CompletedPhase(phase, phase.Duration)).ToArray(),
+                Completed = plan.Select(phase => new CompletedPhase(phase, phase.Duration!.Value)).ToArray(),
                 TotalActiveTime = TimeSpan.FromSeconds(40),
                 PhaseBoundaries = source.Checkpoint.GetProperty("PhaseBoundaries"),
                 StartContext = (RunStartContext?)null

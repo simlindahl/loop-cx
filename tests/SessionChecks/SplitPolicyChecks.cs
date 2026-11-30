@@ -13,6 +13,7 @@ internal static class SplitPolicyChecks
         CorrectedTimeSplitsConserveMainWithoutGps();
         DistanceSplitsUseTheFrozenInterval();
         CrossingTimeSplitRetainsAcceptedDistanceOnBothSides();
+        IntervalSplitsFollowActualWorkAndRecovery();
         ResumedDistanceUsesCorrectedTimeAfterStandstill();
         FrozenTimeSplitsSurviveHistoryAndNormalSharing(arguments);
         Console.WriteLine("PASS: frozen Core split policy, GPS-free and measured boundaries, retrospective correction, History and normal JSON v2.");
@@ -93,6 +94,52 @@ internal static class SplitPolicyChecks
             && result.Splits[1].ActiveTime == Seconds(2)
             && result.Splits.All(split => Math.Abs(split.MeasuredMetres - 10) < 0.001),
             "An accepted edge crossing a time boundary and Work/Recovery transition must conserve measured distance.");
+    }
+
+    private static void IntervalSplitsFollowActualWorkAndRecovery()
+    {
+        var policy = SplitPolicy.Intervals;
+        var distance = new RunDistance(DistancePolicy.Pilot, TimeSpan.Zero, RunPhase.Work, policy);
+        var statistics = new RunStatistics();
+        var session = TimedSession.Intervals(2, Seconds(180), Seconds(120), 7, 3, TimeSpan.Zero, TimeSpan.Zero);
+
+        session.Advance(Seconds(180));
+        statistics.Advance(TimeSpan.Zero, Seconds(180), RunPhase.Work, paused: false);
+        distance.Observe(new(Seconds(179), 0, 0, 1), Seconds(179), Seconds(179));
+        distance.Boundary(RunPhase.Recovery, Seconds(180), session.MainActiveTime);
+        var atBoundary = distance.SnapshotAt(session.MainActiveTime);
+        Require(atBoundary.Splits.Count == 1 && distance.SplitNumberAt(session.MainActiveTime) == 2,
+            "The next phase must advance the live split and add no empty completed split.");
+
+        session.Advance(Seconds(3));
+        statistics.Advance(Seconds(180), Seconds(183), RunPhase.Recovery, paused: false);
+        distance.Observe(new(Seconds(183), 0, 20 / 111194.92664455874, 1), Seconds(183), Seconds(183));
+        statistics.Observe(distance.Observation);
+        var measured = distance.SnapshotAt(session.MainActiveTime);
+        var snapshot = statistics.Snapshot(Seconds(183), measured, mainRunning: true);
+        var checkpoint = JsonSerializer.SerializeToElement(new
+        {
+            session.Plan, session.Completed, session.PhaseActiveTime,
+            Snapshot = new { Distance = measured, Statistics = snapshot }
+        });
+        var history = StoredMeasurementProjection.Read(checkpoint, null, interrupted: true);
+
+        Require(history.Splits is { Count: 2 }
+            && history.Splits[0] is { Phase: RunPhase.Work, FinalPartial: false }
+            && history.Splits[0].Active == Seconds(180) && history.Splits[0].GpsKnown == Seconds(1)
+            && Math.Abs(history.Splits[0].Metres - 5) < 0.001
+            && history.Splits[1] is { Phase: RunPhase.Recovery, FinalPartial: true }
+            && history.Splits[1].Active == Seconds(3) && history.Splits[1].GpsKnown == Seconds(3)
+            && Math.Abs(history.Splits[1].Metres - 15) < 0.001
+            && Math.Abs(history.Splits.Sum(split => split.Metres) - snapshot.Main.MeasuredMetres) < 0.001,
+            "An interrupted interval must retain measured contributions on both sides and one partial Recovery.");
+
+        session.Advance(Seconds(297));
+        distance.Boundary(RunPhase.Work, Seconds(300), Seconds(300));
+        distance.Boundary(null, Seconds(480), session.MainActiveTime);
+        var completed = distance.SnapshotAt(session.MainActiveTime);
+        Require(completed.Splits.Select(split => split.ActiveTime).SequenceEqual(new[] { Seconds(180), Seconds(120), Seconds(180) }),
+            "All finished phases must be retained, including zero-distance phases.");
     }
 
     private static void ResumedDistanceUsesCorrectedTimeAfterStandstill()

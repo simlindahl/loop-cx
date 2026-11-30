@@ -1,5 +1,47 @@
 @implements IAsyncDisposable
 @inject Microsoft.JSInterop.IJSRuntime JS
+@using LoopCx.Features.ActiveRun
+@{
+    RenderFragment<IReadOnlyList<StoredSplit>> intervalSplits = splits => @<div class="recorded-intervals">
+        @foreach (var interval in splits.GroupBy(split => split.Repetition))
+        {
+            <section>
+                <h4>Interval @interval.Key</h4>
+                <dl>
+                    @foreach (var split in interval)
+                    {
+                        <div class="recorded-interval-row">
+                            <dt>@split.Phase · @Time(split.Active)@(split.FinalPartial ? " · partial" : "")</dt>
+                            <dd>
+                                @if ((split.Pace ?? split.PartialGpsPaceSecondsPerKilometre) is { } pace)
+                                {
+                                    @PaceValue(pace) <small>min/km</small>
+                                    @if (split.PartialGpsPaceSecondsPerKilometre is not null)
+                                    {
+                                        <small>Partial GPS · @Time(split.GpsKnown) of @Time(split.Active) measured</small>
+                                    }
+                                }
+                                else
+                                {
+                                    <small>Pace unavailable</small>
+                                }
+                            </dd>
+                        </div>
+                    }
+                </dl>
+                <details>
+                    <summary>Measurements</summary>
+                    @foreach (var split in interval)
+                    {
+                        <p><strong>@split.Phase</strong> · @(split.HasMeasuredDistance ? Metres(split.Metres) + " km" : "Distance unavailable")
+                            · @(split.HeartRate is { } bpm ? Number(bpm) + " bpm" : "Heart rate unavailable")</p>
+                        <p>@SplitCoverage(split)</p>
+                    }
+                </details>
+            </section>
+        }
+    </div>;
+}
 <section @ref="historyContent" class="history-content" aria-labelledby="@(ghostOpen ? "ghost-heading" : "history-heading")" data-motion-owner="@layoutOwner" data-motion-destination="@MotionDestination" data-motion-ready="@(MotionReady ? "true" : "false")">
     @if (ghostOpen && detail is { } ghostSource)
     {
@@ -66,23 +108,33 @@
         </dl>
         @if (recorded.Measurements.SplitPolicy is { } policy)
         {
-            <p>Recorded split interval · @policy.Label</p>
+            @if (policy.Basis != SplitBasis.Intervals)
+            {
+                <p>Recorded split interval · @policy.Label</p>
+            }
             @if (recorded.Measurements.Splits is { Count: > 0 } recordedSplits)
             {
                 <details>
-                    <summary>Recorded splits</summary>
-                    @foreach (var split in recordedSplits)
+                    <summary>@(policy.Basis == SplitBasis.Intervals ? "Intervals" : "Recorded splits")</summary>
+                    @if (policy.Basis == SplitBasis.Intervals)
                     {
-                        <section>
-                            <h4>Split @split.Number @(split.FinalPartial ? "· recorded partial" : "")</h4>
-                            <dl class="split-metrics">
-                                <div><dt>Active · min:sec</dt><dd>@Time(split.Active)</dd></div>
-                                <div><dt>Distance · km</dt><dd>@(split.HasMeasuredDistance ? Metres(split.Metres) : "Unavailable")</dd></div>
-                                <div><dt>Avg pace · min/km</dt><dd>@PaceValue(split.Pace)</dd></div>
-                                <div><dt>Avg heart rate · bpm</dt><dd>@Number(split.HeartRate)</dd></div>
-                            </dl>
-                            <p>@SplitCoverage(split)</p>
-                        </section>
+                        @intervalSplits(recordedSplits)
+                    }
+                    else
+                    {
+                        @foreach (var split in recordedSplits)
+                        {
+                            <section>
+                                <h4>Split @split.Number @(split.FinalPartial ? "· recorded partial" : "")</h4>
+                                <dl class="split-metrics">
+                                    <div><dt>Active · min:sec</dt><dd>@Time(split.Active)</dd></div>
+                                    <div><dt>Distance · km</dt><dd>@(split.HasMeasuredDistance ? Metres(split.Metres) : "Unavailable")</dd></div>
+                                    <div><dt>Pace · min/km</dt><dd>@SplitPace(split)</dd></div>
+                                    <div><dt>Avg heart rate · bpm</dt><dd>@Number(split.HeartRate)</dd></div>
+                                </dl>
+                                <p>@SplitCoverage(split)</p>
+                            </section>
+                        }
                     }
                 </details>
             }
@@ -104,22 +156,27 @@
         @if (stored.Summary.Synthetic) { <p>Synthetic test recording · not a physical workout.</p> }
         @if (detailDestination == "splits")
         {
-            <h3>Main-set splits</h3>
-            @if (stored.Measurements.SplitPolicy is { } policy)
+            var intervalPolicy = stored.Measurements.SplitPolicy?.Basis == SplitBasis.Intervals;
+            <h3>@(intervalPolicy ? "Intervals" : "Main-set splits")</h3>
+            @if (!intervalPolicy && stored.Measurements.SplitPolicy is { } policy)
             {
                 <p>Recorded split interval · @policy.Label</p>
             }
-            <p>Frozen recorded results. Final partial split included once; missing measurements are not zero.</p>
             @if (stored.Measurements.Splits is not { } splits) { <p>Split measurements unavailable.</p> }
             else if (splits.Count == 0) { <p>No recorded main-set splits.</p> }
+            else if (intervalPolicy)
+            {
+                @intervalSplits(splits)
+            }
             else
             {
+                <p>Frozen recorded results. Final partial split included once; missing measurements are not zero.</p>
                 <table class="split-table">
                     <caption>Main-set splits · time min:sec · distance km · pace min/km · heart rate bpm</caption>
                     <thead><tr><th scope="col">Split</th><th scope="col">Time</th><th scope="col">km</th><th scope="col">Avg pace</th><th scope="col">Avg HR</th></tr></thead>
                     <tbody>@foreach (var split in splits)
                     {
-                        <tr><th scope="row">@SplitLabel(split)</th><td>@Time(split.Active)</td><td>@if (split.HasMeasuredDistance) { @Metres(split.Metres) } else { <span role="img" aria-label="Unavailable">—</span> }</td><td>@if (split.Pace is > 0) { @PaceValue(split.Pace) } else { <span role="img" aria-label="Unavailable">—</span> }</td><td>@if (split.HeartRate is { } bpm) { @Number(bpm) } else { <span role="img" aria-label="Unavailable">—</span> }</td></tr>
+                        <tr><th scope="row">@SplitLabel(split)</th><td>@Time(split.Active)</td><td>@if (split.HasMeasuredDistance) { @Metres(split.Metres) } else { <span role="img" aria-label="Unavailable">—</span> }</td><td>@if (split.Pace is > 0 || split.PartialGpsPaceSecondsPerKilometre is > 0) { @SplitPace(split) } else { <span role="img" aria-label="Unavailable">—</span> }</td><td>@if (split.HeartRate is { } bpm) { @Number(bpm) } else { <span role="img" aria-label="Unavailable">—</span> }</td></tr>
                     }</tbody>
                 </table>
                 <p class="split-table">— Unavailable. Missing measurements are not zero.</p>
@@ -132,7 +189,7 @@
                         <section><h4>Split @SplitLabel(split)</h4><dl class="split-metrics">
                             <div><dt>Active · min:sec</dt><dd>@Time(split.Active)</dd></div>
                             <div><dt>Distance · km</dt><dd>@(split.HasMeasuredDistance ? Metres(split.Metres) : "Unavailable")</dd></div>
-                            <div><dt>Avg pace · min/km</dt><dd>@PaceValue(split.Pace)</dd></div>
+                            <div><dt>Pace · min/km</dt><dd>@SplitPace(split)</dd></div>
                             <div><dt>Avg heart rate · bpm</dt><dd>@Number(split.HeartRate)</dd></div>
                         </dl><p>@SplitCoverage(split)</p></section>
                     }
@@ -156,7 +213,10 @@
                     }
                 </div>
             }
-            <p>Per-phase distance, pace and heart rate: Unavailable. Whole-run totals are not divided between phases.</p>
+            @if (!intervalPolicy)
+            {
+                <p>Per-phase distance, pace and heart rate: Unavailable. Whole-run totals are not divided between phases.</p>
+            }
         }
         else
         {
@@ -200,8 +260,15 @@
         @if (run.Summary.Synthetic) { <p>Synthetic test recording · not a physical workout.</p> }
         <dl>
             <div><dt>Total active / elapsed</dt><dd>@Time(run.Summary.TotalActive) / @Time(run.TotalElapsed)</dd></div>
-            <div><dt>Main active / elapsed</dt><dd>@Time(run.MainActive) / @Time(run.MainElapsed)</dd></div>
-            <div><dt>Main distance / avg pace</dt><dd>@(mainDistance == "Unavailable" ? mainDistance : mainDistance + " km") / @Pace(run.Main?.AveragePaceSecondsPerKilometre)</dd></div>
+            @if (run.Plan is [{ EndsOnCommand: true }])
+            {
+                <div><dt>Race time</dt><dd>@Time(run.MainElapsed)</dd></div>
+            }
+            else
+            {
+                <div><dt>Main active / elapsed</dt><dd>@Time(run.MainActive) / @Time(run.MainElapsed)</dd></div>
+            }
+            <div><dt>Main distance / pace</dt><dd>@(mainDistance == "Unavailable" ? mainDistance : mainDistance + " km") / @MainPace(run.Main)</dd></div>
             <div><dt>Main average heart rate</dt><dd>@(averageHeartRate == "Unavailable" ? averageHeartRate : averageHeartRate + " bpm")</dd></div>
             <div><dt>Health Connect</dt><dd>@run.Summary.ExportLabel</dd></div>
         </dl>

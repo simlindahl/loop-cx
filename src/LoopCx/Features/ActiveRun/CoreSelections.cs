@@ -10,7 +10,7 @@ public sealed record CorePreferencesState(int Version, C1WarmupCooldownSettings 
 {
     public static CorePreferencesState Default => new(1, new(), "C1.2",
         CoreProtocols.All.Select(static protocol => new CoreStartRequest(protocol.Id, protocol.DefaultCount)).ToArray(),
-        new("C2", ContinuousMinutes: 45), []);
+        new(CoreTemplate.EasyProtocol, ContinuousMinutes: 45), []);
 
     [JsonIgnore]
     public CoreStartRequest SelectedC1 => C1Selections.Single(request => request.ProtocolId == SelectedProtocol);
@@ -34,10 +34,13 @@ public sealed record CorePreferencesState(int Version, C1WarmupCooldownSettings 
         Audio?.Validate();
         Splits?.Validate();
 
-        if (Version != 1 || C1Selections.Count != 3 || C1Selections.Select(static request => request.ProtocolId).Distinct().Count() != 3 ||
-            C1Selections.Any(static request => request.ProtocolId == "C2") || C2Selection.ProtocolId != "C2" ||
+        if (Version != 1 || Splits?.Basis == SplitBasis.Intervals ||
+            C1Selections.Count != 3 || C1Selections.Select(static request => request.ProtocolId).Distinct().Count() != 3 ||
+            C1Selections.Any(static request => !CoreProtocols.All.Any(protocol => protocol.Id == request.ProtocolId))
+            || !CoreTemplate.IsEasy(C2Selection.ProtocolId) ||
             !C1Selections.Any(request => request.ProtocolId == SelectedProtocol) ||
-            Shortcuts.Any(static shortcut => shortcut.Id == Guid.Empty || string.IsNullOrWhiteSpace(shortcut.Name) || shortcut.Request.ShortcutId is not null || shortcut.Request.ShortcutName is not null) ||
+            Shortcuts.Any(static shortcut => shortcut.Id == Guid.Empty || string.IsNullOrWhiteSpace(shortcut.Name) || shortcut.Request.ShortcutId is not null || shortcut.Request.ShortcutName is not null
+                || shortcut.Request.ProtocolId == CoreTemplate.RaceProtocol) ||
             Shortcuts.Select(static shortcut => shortcut.Id).Distinct().Count() != Shortcuts.Count)
             throw new ArgumentException("Saved Core selections are invalid; original settings have been preserved.");
 

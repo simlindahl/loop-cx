@@ -11,15 +11,23 @@ public sealed record LivePaceState(LivePacePolicy Policy, double? SecondsPerKilo
     TimeSpan SupportedTime, TimeSpan? WindowFrom, TimeSpan? WindowTo, TimeSpan? LastAcceptedAt)
 {
     [System.Text.Json.Serialization.JsonIgnore]
+    public double? DisplaySecondsPerKilometre => SecondsPerKilometre ?? RetainedDisplayPace;
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal double? RetainedDisplayPace { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
     public PaceTrendState? Trend { get; init; }
 }
 
 /// <summary>Bounded contiguous trusted movement edges; no second GPS validator or future extrapolation.</summary>
 public sealed class RunLivePace
 {
+    private static readonly TimeSpan MaximumDisplayAge = TimeSpan.FromSeconds(5);
     private readonly LivePacePolicy policy;
     private readonly List<AcceptedDistanceEdge> edges = [];
     private TimeSpan? lastAcceptedAt;
+    private TimeSpan? lastAcceptedReceipt;
     private string quality = "acquiring";
 
     public RunLivePace(LivePacePolicy policy)
@@ -39,6 +47,7 @@ public sealed class RunLivePace
     {
         edges.Clear();
         lastAcceptedAt = null;
+        lastAcceptedReceipt = null;
         quality = reason;
     }
 
@@ -81,6 +90,7 @@ public sealed class RunLivePace
 
         edges.Add(edge);
         lastAcceptedAt = edge.To;
+        lastAcceptedReceipt = receivedAt;
         quality = "acquiring";
         Trim(receivedAt - policy.Window);
     }
@@ -94,14 +104,30 @@ public sealed class RunLivePace
             return new(policy, null, quality, TimeSpan.Zero, null, null, null);
         }
 
-        Trim(now - policy.Window);
-
         if (lastAcceptedAt is not { } latest)
             return new(policy, null, quality, TimeSpan.Zero, null, null, null);
 
-        if (now < latest || now - latest > policy.MaximumAge)
-            return new(policy, null, "stale", TimeSpan.Zero, null, null, latest);
+        var age = now - latest;
 
+        if (age < TimeSpan.Zero || age > policy.MaximumAge)
+        {
+            var retained = age > policy.MaximumAge && age <= MaximumDisplayAge
+                && lastAcceptedReceipt <= latest + policy.MaximumAge
+                ? Measure(latest + policy.MaximumAge, latest).SecondsPerKilometre
+                : null;
+
+            return new(policy, null, "stale", TimeSpan.Zero, null, null, latest)
+            {
+                RetainedDisplayPace = retained
+            };
+        }
+
+        return Measure(now, latest);
+    }
+
+    private LivePaceState Measure(TimeSpan now, TimeSpan latest)
+    {
+        Trim(now - policy.Window);
         if (edges.Count == 0)
             return new(policy, null, "acquiring", TimeSpan.Zero, null, null, latest);
 

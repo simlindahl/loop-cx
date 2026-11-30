@@ -125,7 +125,7 @@ internal static class RunRouteStorageProbe
             SchemaVersion = 1,
             SaveRevision = 1,
             Plan = plan,
-            Completed = plan.Take(partial ? 2 : 4).Select(phase => new CompletedPhase(phase, phase.Duration)).ToArray(),
+            Completed = plan.Take(partial ? 2 : 4).Select(phase => new CompletedPhase(phase, phase.Duration!.Value)).ToArray(),
             PhaseBoundaries = facts,
             PhaseActiveTime = partial ? TimeSpan.FromSeconds(3) : TimeSpan.Zero,
             TotalActiveTime = TimeSpan.FromSeconds(partial ? 33 : 45),

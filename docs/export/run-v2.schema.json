@@ -387,10 +387,13 @@
           ]
         },
         "Duration": {
-          "$ref": "#/$defs/duration"
+          "anyOf": [
+            { "$ref": "#/$defs/duration" },
+            { "type": "null" }
+          ]
         },
         "TargetRpe": {
-          "type": "integer",
+          "type": ["integer", "null"],
           "minimum": 1,
           "maximum": 10
         }
@@ -400,6 +403,9 @@
         "Duration",
         "TargetRpe"
       ],
+      "if": { "properties": { "Duration": { "type": "null" } } },
+      "then": { "properties": { "Kind": { "const": 1 }, "TargetRpe": { "type": "null" } } },
+      "else": { "properties": { "TargetRpe": { "type": "integer" } } },
       "additionalProperties": true
     },
     "completedPhase": {
@@ -712,7 +718,7 @@
           "minimum": 0
         },
         "RemainingSeconds": {
-          "type": "integer",
+          "type": ["integer", "null"],
           "minimum": 0
         },
         "Distance": {
@@ -722,20 +728,29 @@
               "type": "object",
               "required": ["Version", "Basis", "Interval"],
               "properties": {
-                "Version": {"const": 1},
+                "Version": {"type": "integer"},
                 "Interval": {"type": "integer"}
               },
               "oneOf": [
                 {
                   "properties": {
+                    "Version": {"const": 1},
                     "Basis": {"const": "Distance"},
                     "Interval": {"minimum": 500, "maximum": 5000, "multipleOf": 500}
                   }
                 },
                 {
                   "properties": {
+                    "Version": {"const": 1},
                     "Basis": {"const": "Time"},
                     "Interval": {"minimum": 1, "maximum": 30}
+                  }
+                },
+                {
+                  "properties": {
+                    "Version": {"const": 2},
+                    "Basis": {"const": "Intervals"},
+                    "Interval": {"const": 0}
                   }
                 }
               ]

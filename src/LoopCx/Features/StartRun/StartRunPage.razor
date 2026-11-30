@@ -45,26 +45,75 @@
         }
         var finalMain = state.Phase is "Cooldown" or "Finished";
         var split = finalMain ? state.Statistics?.CompletedSplits.LastOrDefault() : state.Statistics?.CurrentSplit;
-        <section aria-labelledby="phase-heading">
-            <p class="eyebrow">@(state.FrozenTemplate?.ProtocolId ?? state.TemplateId) · @(state.FrozenTemplate?.ShortcutName ?? (state.TemplateId == "C2" ? "Zone 2" : "Intervals"))</p>
-            <h2 id="phase-heading" tabindex="-1" data-motion-state="@MotionKey">@(state.Paused ? (IsAutomatic(state) ? "Autopaused" : "Manually paused") : PhaseLabel(state.Phase))@if (!state.Paused && state.TemplateId == "C1" && (state.Phase is "Work" or "Recovery")) { <span> · @state.WorkRepetition of @state.WorkRepetitions</span> }</h2>
+        var race = state.FrozenTemplate?.ProtocolId == CoreTemplate.RaceProtocol;
+        var interval = state.TemplateId == "C1";
+        var active = state.Phase != "Finished";
+        var target = state.FrozenTemplate?.Targets;
+        var showPace = race || interval && state.Phase == "Work" && target?.Mode != CoreTargetMode.HeartRateZone;
+        var phaseName = !active || interval ? PhaseLabel(state.Phase) : race ? "Race" : "Steady run";
+        var workoutName = state.FrozenTemplate?.ShortcutName ?? (race ? null : interval ? "Intervals" : "Easy");
+        RenderFragment paceReading = @<div>
+            <dt>Pace <small>min/km</small></dt>
+            <dd>
+                @if (state.LivePace?.DisplaySecondsPerKilometre is { } livePace) { @Pace(livePace) }
+                else { <span role="img" aria-label="Unavailable">—</span> }
+            </dd>
+            @if (state.LivePace?.Trend?.Direction is { } direction)
+            {
+                <p class="pace-trend">
+                    <span id="live-trend-arrow" aria-hidden="true" data-direction="@direction" data-pace="@(state.LivePace?.SecondsPerKilometre?.ToString(System.Globalization.CultureInfo.InvariantCulture))">@(direction == "Faster" ? "↗" : direction == "Slower" ? "↘" : "—")</span>
+                    <span>@direction</span>
+                </p>
+            }
+        </div>;
+        RenderFragment heartReading = @<div>
+            <dt>Heart rate <small>bpm</small></dt>
+            <dd class="heart-value">
+                @if (state.HeartRate?.CurrentBpm is { } liveBpm) { @HeartRate(liveBpm) }
+                else { <span role="img" aria-label="Unavailable">—</span> }
+                <span class="heart-slot" aria-hidden="true">
+                    <svg id="live-heart" viewBox="0 0 24 24" focusable="false" data-bpm="@(state.HeartRate?.Quality == "valid" ? state.HeartRate.CurrentBpm : null)">
+                        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54z" />
+                    </svg>
+                </span>
+            </dd>
+            @if (interval && state.Phase == "Work" && target?.Mode == CoreTargetMode.HeartRateZone)
+            {
+                <small>@CorePresentation.MeasuredZone(state.HeartRate)</small>
+            }
+        </div>;
+        <section class="run-focus" aria-labelledby="phase-heading">
+            <p class="eyebrow">
+                @(state.FrozenTemplate?.ProtocolId ?? state.TemplateId)
+                @if (workoutName is not null) { <span> · @workoutName</span> }
+            </p>
+            <h2 id="phase-heading" tabindex="-1" data-motion-state="@MotionKey">
+                @(state.Paused ? (IsAutomatic(state) ? "Autopaused" : "Manually paused") : phaseName)
+                @if (!state.Paused && interval && (state.Phase is "Work" or "Recovery"))
+                {
+                    <span> · @state.WorkRepetition of @state.WorkRepetitions</span>
+                }
+            </h2>
             @if (state.Paused)
             {
-                <p>@(IsAutomatic(state) ? "Move to resume automatically." : "Use Resume to continue.") · @PhaseLabel(state.Phase)</p>
+                <p>@(IsAutomatic(state) ? "Move to resume automatically." : "Use Resume to continue.") · @phaseName</p>
             }
-            @if (state.Paused && state.TemplateId == "C1" && (state.Phase is "Work" or "Recovery")) { <p>Work @state.WorkRepetition of @state.WorkRepetitions</p> }
-            <p class="countdown">
-<strong>@Clock(state.RemainingSeconds!.Value)</strong>
-<span>remaining · @Clock(state.ActiveSeconds) active</span>
-</p>
-            @if (state.Phase is "Work" or "Recovery") { <p class="target-intent">@PhaseTargetLabel(state)</p> }
-            @if (state.Phase != "Finished")
+            @if (state.Paused && interval && (state.Phase is "Work" or "Recovery")) { <p>Work @state.WorkRepetition of @state.WorkRepetitions</p> }
+            @if (active)
             {
+                <p class="countdown">
+                    <strong>@Clock(race ? (long)(state.Statistics?.ObservedElapsed.TotalSeconds ?? 0) : state.RemainingSeconds ?? 0)</strong>
+                    <span>@(race ? "race time" : "remaining")</span>
+                </p>
                 <div class="actions" aria-label="Workout controls">
                     <button type="button" class="primary" @onclick="TogglePause">@(state.Paused ? "Resume" : "Pause")</button>
                     @if (IsAutomatic(state))
                     {
                         <button type="button" @onclick='() => RunService.Command("pause")'>Pause manually</button>
+                    }
+                    @if (race)
+                    {
+                        <button type="button" @onclick="() => RunService.FinishRace(state.Id)">Finish</button>
                     }
                     @if (state.Phase is "Warmup" or "Cooldown")
                     {
@@ -72,49 +121,84 @@
                         <button type="button" @onclick='() => RunService.Command("skip")'>@(state.Phase == "Warmup" ? "Start main run" : "Finish")</button>
                     }
                 </div>
+                <section class="live-values" aria-label="Current workout focus">
+                    <dl>
+                        @if (showPace) { @paceReading }
+                        else { @heartReading }
+                        @if (interval && state.Phase == "Work" && target?.Work is { } workTarget && target.Mode != CoreTargetMode.None)
+                        {
+                            <div class="focus-context">
+                                <dt>Target</dt>
+                                <dd>@(target.Mode == CoreTargetMode.Pace ? $"{Clock(workTarget)} min/km" : $"Zone {workTarget}")</dd>
+                            </div>
+                        }
+                        else if (interval && state.Phase == "Recovery" && state.WorkRepetition is { } repetition && state.WorkRepetitions is { } repetitions)
+                        {
+                            <div class="focus-context">
+                                <dt>Next</dt>
+                                <dd>@(repetition < repetitions ? $"Work · {repetition + 1} of {repetitions}" : "End of main set")</dd>
+                            </div>
+                        }
+                        else if (!interval && !race)
+                        {
+                            <div class="focus-context">
+                                <dt>Heart-rate zone</dt>
+                                <dd>@CorePresentation.MeasuredZone(state.HeartRate)</dd>
+                            </div>
+                        }
+                    </dl>
+                </section>
             }
-            <p class="status">@state.GpsStatus · Pace @(state.Paused ? "paused" : state.LivePace?.Quality ?? "unavailable") · Heart rate @(state.HeartRate?.Quality ?? "unavailable")</p>
-            @if (state.Statistics is { } statistics)
-            {
-                <p>Elapsed time · @Clock((long)statistics.ObservedElapsed.TotalSeconds) min:sec</p>
-                @if (state.Phase == "Warmup")
+            <details @key="state.Id" class="core-disclosure">
+                <summary>Run details</summary>
+                @if (active)
                 {
-                    <section aria-labelledby="warmup-values">
-                        <h3 id="warmup-values">Warm-up · total so far</h3>
-                        <p>Main set has not started.</p>
-                        <p>Time @StatisticTime(statistics.Total) min:sec · Distance @StatisticDistance(statistics.Total) km</p>
-                        <p>Avg pace @Pace(statistics.Total.AveragePaceSecondsPerKilometre) min/km · Avg HR @HeartRate(statistics.Total.AverageHeartRate) bpm</p>
+                    <section class="live-values" aria-label="Additional live measurement">
+                        <dl>
+                            @if (showPace) { @heartReading }
+                            else { @paceReading }
+                        </dl>
                     </section>
                 }
-                else
+                @if (state.HeartRate?.ConfigurationError is { } configurationError)
                 {
-                    <section aria-labelledby="main-values">
-                        <table>
-                                <caption id="main-values">@(finalMain ? "Final main set and last recorded split" : "Current main set and split") · @((state.Distance?.SplitPolicy ?? SplitPolicy.DefaultDistance).Label)</caption>
-                                <thead><tr><th scope="col">Metric</th><th scope="col">Main set</th><th scope="col">@(finalMain ? "Final split" : "This split")</th></tr></thead>
-                                <tbody>
-                                    <tr><th scope="row">Time <small>min:sec</small></th><td>@StatisticTime(statistics.Main)</td><td>@StatisticTime(split)</td></tr>
-                                    <tr><th scope="row">Distance <small>km</small></th><td>@StatisticDistance(statistics.Main)</td><td>@StatisticDistance(split)</td></tr>
-                                    <tr><th scope="row">Avg pace <small>min/km</small></th><td>@Pace(statistics.Main.AveragePaceSecondsPerKilometre)</td><td>@Pace(split?.AveragePaceSecondsPerKilometre)</td></tr>
-                                    <tr><th scope="row">Avg HR <small>bpm</small></th><td>@HeartRate(statistics.Main.AverageHeartRate)</td><td>@HeartRate(split?.AverageHeartRate)</td></tr>
-                                </tbody>
-                        </table>
-                    </section>
+                    <p>Heart rate unavailable: @configurationError</p>
                 }
-            }
-            <section class="live-values" aria-label="Live measurements">
-                <dl>
-                    <div><dt>Pace <small>min/km</small></dt><dd>@if (state.LivePace?.SecondsPerKilometre is { } livePace) { @Pace(livePace) } else { <span role="img" aria-label="Unavailable">—</span> }</dd>
-                        <p class="pace-trend"><span id="live-trend-arrow" aria-hidden="true" data-direction="@state.LivePace?.Trend?.Direction" data-pace="@(state.LivePace?.SecondsPerKilometre?.ToString(System.Globalization.CultureInfo.InvariantCulture))">@(state.LivePace?.Trend?.Direction == "Faster" ? "↗" : state.LivePace?.Trend?.Direction == "Slower" ? "↘" : "—")</span><span>@(state.LivePace?.Trend?.Direction ?? state.LivePace?.Trend?.Quality ?? "unavailable")</span></p>
-                    </div>
-                    <div><dt>Heart rate <small>bpm</small></dt><dd class="heart-value">@if (state.HeartRate?.CurrentBpm is { } liveBpm) { @HeartRate(liveBpm) } else { <span role="img" aria-label="Unavailable">—</span> }<span class="heart-slot" aria-hidden="true"><svg id="live-heart" viewBox="0 0 24 24" focusable="false" data-bpm="@(state.HeartRate?.Quality == "valid" ? state.HeartRate.CurrentBpm : null)"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54z" /></svg></span></dd><small>@CorePresentation.MeasuredZone(state.HeartRate)</small></div>
-                </dl>
-                @if (state.HeartRate?.ConfigurationError is { } configurationError) { <p>Heart rate unavailable: @configurationError</p> }
-            </section>
-            @if (state.Statistics is { } measurementStatistics)
-            {
-                <details @key="state.Id" class="core-disclosure">
-                    <summary>Measurements</summary>
+                @if (interval && state.Phase == "Recovery" && target?.Recovery is not null)
+                {
+                    <p class="target-intent">@PhaseTargetLabel(state)</p>
+                }
+                <p class="status">@state.GpsStatus · Pace @(state.Paused ? "paused" : state.LivePace?.Quality ?? "unavailable") · Heart rate @(state.HeartRate?.Quality ?? "unavailable")</p>
+                @if (state.Statistics is { } statistics)
+                {
+                    <p>Elapsed time · @Clock((long)statistics.ObservedElapsed.TotalSeconds) min:sec</p>
+                    @if (state.Phase == "Warmup")
+                    {
+                        <section aria-labelledby="warmup-values">
+                            <h3 id="warmup-values">Warm-up · total so far</h3>
+                            <p>Main set has not started.</p>
+                            <p>Time @StatisticTime(statistics.Total) min:sec · Distance @StatisticDistance(statistics.Total) km</p>
+                            <p>Avg pace @Pace(statistics.Total.AveragePaceSecondsPerKilometre) min/km · Avg HR @HeartRate(statistics.Total.AverageHeartRate) bpm</p>
+                        </section>
+                    }
+                    else
+                    {
+                        <section aria-labelledby="main-values">
+                            <table>
+                                    <caption id="main-values">@(finalMain ? "Final main set and last recorded split" : "Current main set and split") · @((state.Distance?.SplitPolicy ?? SplitPolicy.DefaultDistance).Label)</caption>
+                                    <thead><tr><th scope="col">Metric</th><th scope="col">Main set</th><th scope="col">@(finalMain ? "Final split" : "This split")</th></tr></thead>
+                                    <tbody>
+                                        <tr><th scope="row">Time <small>min:sec</small></th><td>@StatisticTime(statistics.Main)</td><td>@StatisticTime(split)</td></tr>
+                                        <tr><th scope="row">Distance <small>km</small></th><td>@StatisticDistance(statistics.Main)</td><td>@StatisticDistance(split)</td></tr>
+                                        <tr><th scope="row">Pace <small>min/km</small></th><td>@MainOrSplitPace(statistics.Main)</td><td>@MainOrSplitPace(split)</td></tr>
+                                        <tr><th scope="row">Avg HR <small>bpm</small></th><td>@HeartRate(statistics.Main.AverageHeartRate)</td><td>@HeartRate(split?.AverageHeartRate)</td></tr>
+                                    </tbody>
+                            </table>
+                        </section>
+                    }
+                }
+                @if (state.Statistics is { } measurementStatistics)
+                {
                     @if (state.Phase == "Warmup")
                     {
                         <p><strong>Warm-up coverage:</strong> @CoverageLabel(measurementStatistics.Total)</p>
@@ -124,8 +208,8 @@
                         <p><strong>Main coverage:</strong> @CoverageLabel(measurementStatistics.Main)</p>
                         <p><strong>Split coverage:</strong> @CoverageLabel(split)</p>
                     }
-                </details>
-            }
+                }
+            </details>
         </section>
     }
     else if (!loadFailed && managing)
@@ -144,7 +228,7 @@
 <p>@shortcut.Request.ProtocolId · <span aria-hidden="true">@Dose(shortcut.Request)</span><span class="dose-description">@CorePresentation.DoseExplanation(shortcut.Request)</span></p>
 <p>@Times(shortcut.Request)<small>@WarmupCooldown(shortcut.Request)</small>
 </p>
-<p>@TargetLabel(shortcut.Request.Targets, shortcut.Request.ProtocolId == "C2")</p>
+<p>@TargetLabel(shortcut.Request.Targets, CoreTemplate.IsEasy(shortcut.Request.ProtocolId))</p>
                         <div class="actions">
 <button id="@($"edit-{shortcut.Id}")" type="button" @onclick="() => OpenEdit(shortcut)">Edit</button>
 <button id="@($"audio-{shortcut.Id}")" type="button" @onclick="() => OpenShortcutAudio(shortcut)">Audio coaching</button>
@@ -179,7 +263,7 @@
                 <p>@Times(SelectedC1)<small>@WarmupCooldown(SelectedC1)</small>
 </p>
                 <p id="c1-target">@TargetLabel(SelectedC1.Targets)</p>
-                <p id="c1-splits">Splits · @statePreferences.EffectiveSplits.Label</p>
+                <p id="c1-splits">Splits · @SplitPolicy.Intervals.Label</p>
                 <div class="actions">
 <button type="button" class="primary" aria-describedby="c1-target c1-splits" @onclick="() => Start(SelectedC1)">Start @SelectedC1.ProtocolId</button>
 <button id="personalise-c1" type="button" @onclick='() => OpenTarget(SelectedC1, "personalise-c1")'>Personalise</button>
@@ -192,17 +276,23 @@
             </section>
             <section class="workout" data-core-card data-motion-group aria-labelledby="c2-heading">
                 <div class="card-heading">
-<h3 id="c2-heading">C2 · Zone 2</h3>
+<h3 id="c2-heading">C2 · Steady</h3>
 <button id="change-c2" type="button" @onclick="OpenDuration">Change</button>
 </div>
+                <p><strong>C2.1 · Easy</strong></p>
                 <p><strong>@(statePreferences.C2Selection.ContinuousMinutes ?? 45) min main / total</strong><small>No warm-up or cool-down</small></p>
                 <p id="c2-target">Intended Zone 2 · steady, conversational running<small>@TargetLabel(statePreferences.C2Selection.Targets, true)</small></p>
                 <p id="c2-splits">Splits · @statePreferences.EffectiveSplits.Label</p>
                 <div class="actions">
-<button type="button" class="primary" aria-describedby="c2-target c2-splits" @onclick="() => Start(statePreferences.C2Selection)">Start C2</button>
+<button type="button" class="primary" aria-describedby="c2-target c2-splits" @onclick="() => Start(statePreferences.C2Selection)">Start Easy</button>
 <button id="target-c2" type="button" @onclick='() => OpenTarget(statePreferences.C2Selection, "target-c2")'>Adapt target</button>
 </div>
                 <button id="shortcut-c2" type="button" class="text" @onclick='() => OpenShortcut(statePreferences.C2Selection, "shortcut-c2")'>Save shortcut</button>
+                <details class="core-disclosure">
+                    <summary>C2.3 · Race</summary>
+                    <p id="race-purpose">Run your best time. The clock keeps running until you finish.</p>
+                    <button type="button" class="primary" aria-describedby="race-purpose" @onclick="StartRace">Start Race</button>
+                </details>
             </section>
             @if (statePreferences.Shortcuts.Count > 0) { <div class="card-heading">
 <h3>Saved shortcuts</h3>
@@ -215,8 +305,8 @@
 <p>@shortcut.Request.ProtocolId · <span aria-hidden="true">@Dose(shortcut.Request)</span><span class="dose-description">@CorePresentation.DoseExplanation(shortcut.Request)</span></p>
 <p>@Times(shortcut.Request)<small>@WarmupCooldown(shortcut.Request)</small>
 </p>
-<p>@TargetLabel(shortcut.Request.Targets, shortcut.Request.ProtocolId == "C2")</p>
-<p id="@($"shortcut-splits-{shortcut.Id}")">Splits · @statePreferences.EffectiveSplits.Label</p>
+<p>@TargetLabel(shortcut.Request.Targets, CoreTemplate.IsEasy(shortcut.Request.ProtocolId))</p>
+<p id="@($"shortcut-splits-{shortcut.Id}")">Splits · @((CoreTemplate.IsEasy(shortcut.Request.ProtocolId) ? statePreferences.EffectiveSplits : SplitPolicy.Intervals).Label)</p>
 <button type="button" class="primary" aria-describedby="@($"shortcut-splits-{shortcut.Id}")" @onclick="() => Start(shortcut.Request with { ShortcutId = shortcut.Id, ShortcutName = shortcut.Name })">Start @shortcut.Name</button>
 </section>
             }
@@ -278,12 +368,12 @@
                     <label for="edit-name">Shortcut name</label>
 <input id="edit-name" autocomplete="off" @bind="draftName" />
                     <p>@draftRequest.ProtocolId · fixed official protocol</p>
-                    @if (draftRequest.ProtocolId == "C2") { <label for="edit-c2-duration">Duration: @draftDuration minutes</label>
+                    @if (CoreTemplate.IsEasy(draftRequest.ProtocolId)) { <label for="edit-c2-duration">Duration: @draftDuration minutes</label>
 <input id="edit-c2-duration" type="range" min="20" max="120" step="5" @bind="draftDuration" @bind:event="oninput" aria-valuetext="@($"{draftDuration} minutes")" />
 <p>No warm-up or cool-down.</p> }
                 }
                 <p>Choose an optional zone or pace target. Intended targets are not live measurements; no sensor or profile is required to start.</p>
-                @if (draftRequest.ProtocolId != "C2")
+                @if (!CoreTemplate.IsEasy(draftRequest.ProtocolId))
                 {
                     <label for="rep-count">Work repetitions</label>
                     <div class="count-controls">
@@ -303,11 +393,11 @@
                 <div id="target-fields" data-target-mode="@targetMode">
                 @if (targetMode != CoreTargetMode.None)
                 {
-                    <label for="target-work">@(draftRequest.ProtocolId == "C2" ? "Continuous target" : "Work target") @(targetMode == CoreTargetMode.Pace ? "(min/km)" : "")</label>
+                    <label for="target-work">@(CoreTemplate.IsEasy(draftRequest.ProtocolId) ? "Continuous target" : "Work target") @(targetMode == CoreTargetMode.Pace ? "(min/km)" : "")</label>
                     @if (targetMode == CoreTargetMode.Pace) { <input id="target-work" placeholder="5:30" inputmode="text" @bind="draftWork" /> }
                     else { <select id="target-work" @bind="draftWork">
 <option value="">Not set</option>@for (var zone = 1; zone <= 5; zone++) { <option value="@zone">Zone @zone</option> }</select> }
-                    @if (draftRequest.ProtocolId != "C2")
+                    @if (!CoreTemplate.IsEasy(draftRequest.ProtocolId))
                     {
                         <label for="target-recovery">Recovery target (optional) @(targetMode == CoreTargetMode.Pace ? "(min/km)" : "")</label>
                         @if (targetMode == CoreTargetMode.Pace) { <input id="target-recovery" placeholder="7:00" inputmode="text" @bind="draftRecovery" /> }

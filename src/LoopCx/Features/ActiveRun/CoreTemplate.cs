@@ -14,6 +14,10 @@ public sealed record CoreTemplate(string TemplateId, string Source, string Categ
 {
     public static CoreTemplate C1 { get; } = new("C1", "LOOP Core", "intervals", 2, null);
     public static CoreTemplate C2 { get; } = new("C2", "LOOP Core", "continuous", 1, 2);
+    public const string EasyProtocol = "C2.1";
+    public const string RaceProtocol = "C2.3";
+
+    public static bool IsEasy(string? protocolId) => protocolId is "C2" or EasyProtocol;
 
     public static ResolvedCoreStart Resolve(CoreStartRequest request, C1WarmupCooldownSettings warmupCooldown)
     {
@@ -23,10 +27,21 @@ public sealed record CoreTemplate(string TemplateId, string Source, string Categ
             (request.ShortcutId is null && request.ShortcutName is not null))
             throw new ArgumentException("The saved shortcut identity is invalid.");
 
-        var continuous = request.ProtocolId == "C2";
+        var race = request.ProtocolId == RaceProtocol;
+        var continuous = IsEasy(request.ProtocolId) || race;
         var targets = request.Targets ?? new CoreTargets();
         request.Audio?.Validate();
         targets.Validate(continuous);
+
+        if (race)
+        {
+            if (request.Repetitions is not null || request.ContinuousMinutes is not null
+                || targets.Mode != CoreTargetMode.None || request.ShortcutId is not null)
+                throw new ArgumentException("Start Race without a planned duration, training target or shortcut.");
+
+            return new(new TimedSession([new(RunPhase.Work, null, null)]),
+                new("C2", "LOOP Core", "continuous", 3, null, RaceProtocol, 1, Audio: request.Audio));
+        }
 
         if (continuous)
         {
@@ -36,7 +51,7 @@ public sealed record CoreTemplate(string TemplateId, string Source, string Categ
                 throw new ArgumentException("Choose a C2 duration from 20 to 120 minutes in five-minute steps.");
 
             return new(TimedSession.Continuous(TimeSpan.FromMinutes(minutes), 4),
-                new("C2", "LOOP Core", "continuous", 2, 2, "C2", 2, targets, null, request.ShortcutId, request.ShortcutName,
+                new("C2", "LOOP Core", "continuous", 3, 2, EasyProtocol, 1, targets, null, request.ShortcutId, request.ShortcutName,
                     minutes != 45 || targets.Mode != CoreTargetMode.None, Audio: request.Audio));
         }
 

@@ -171,13 +171,13 @@ public partial class StartRunPage
     private string Times(CoreStartRequest request)
     {
         var resolved = CoreTemplate.Resolve(request, statePreferences.WarmupCooldown);
-        var main = resolved.Session.Plan.Where(static phase => phase.Kind is RunPhase.Work or RunPhase.Recovery).Aggregate(TimeSpan.Zero, static (sum, phase) => sum + phase.Duration);
-        var total = resolved.Session.Plan.Aggregate(TimeSpan.Zero, static (sum, phase) => sum + phase.Duration);
+        var main = resolved.Session.Plan.Where(static phase => phase.Kind is RunPhase.Work or RunPhase.Recovery).Aggregate(TimeSpan.Zero, static (sum, phase) => sum + phase.Duration.GetValueOrDefault());
+        var total = resolved.Session.Plan.Aggregate(TimeSpan.Zero, static (sum, phase) => sum + phase.Duration.GetValueOrDefault());
 
         return $"{TimeLabel(main)} main · {TimeLabel(total)} total";
     }
 
-    private string WarmupCooldown(CoreStartRequest request) => request.ProtocolId == "C2" ? "No warm-up or cool-down."
+    private string WarmupCooldown(CoreStartRequest request) => CoreTemplate.IsEasy(request.ProtocolId) ? "No warm-up or cool-down."
         : $"Warm-up: {(statePreferences.WarmupCooldown.WarmupMinutes == 0 ? "Off" : statePreferences.WarmupCooldown.WarmupMinutes + " min")} · Cool-down: {(statePreferences.WarmupCooldown.CooldownMinutes == 0 ? "Off" : statePreferences.WarmupCooldown.CooldownMinutes + " min")}";
 
     private static string Dose(CoreStartRequest request) => CorePresentation.Dose(request);
@@ -193,6 +193,15 @@ public partial class StartRunPage
     private static string StatisticDistance(MeasuredStatistics? value) => value is null ? "Unavailable" : value.MeasuredMetres is > 0 || value.KnownGpsActiveTime > TimeSpan.Zero
         ? (value.MeasuredMetres / 1000).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : "Unavailable";
     private static string Pace(double? seconds) => seconds is > 0 && double.IsFinite(seconds.Value) ? Clock((long)Math.Round(seconds.Value)) : "Unavailable";
+    private static string MainOrSplitPace(MeasuredStatistics? measurement)
+    {
+        if (measurement?.PartialGpsPaceSecondsPerKilometre is not { } partial)
+            return Pace(measurement?.AveragePaceSecondsPerKilometre);
+
+        var known = Clock((long)measurement.KnownGpsActiveTime.TotalSeconds);
+        return $"{Pace(partial)} · Partial GPS ({known} of {StatisticTime(measurement)} measured)";
+    }
+
     private static string HeartRate(double? bpm) => bpm is > 0 && double.IsFinite(bpm.Value) ? Math.Round(bpm.Value).ToString("0", System.Globalization.CultureInfo.InvariantCulture) : "Unavailable";
     private static string CoverageLabel(MeasuredStatistics? value) => value is null ? "Unavailable"
         : $"GPS {Clock((long)value.KnownGpsActiveTime.TotalSeconds)} known, {Clock((long)value.UnknownGpsActiveTime.TotalSeconds)} unknown; HR {Clock((long)value.KnownHeartRateActiveTime.TotalSeconds)} known, {Clock((long)value.UnknownHeartRateActiveTime.TotalSeconds)} unknown (min:sec).";
@@ -301,6 +310,8 @@ public partial class StartRunPage
         focusPending = RunService.Snapshot is null ? "start-heading" : "phase-heading";
     }
 
+    private Task StartRace() => Start(new(CoreTemplate.RaceProtocol));
+
     private async Task Start(CoreStartRequest request)
     {
         try
@@ -344,7 +355,7 @@ public partial class StartRunPage
     {
         editingShortcutId = null;
         draftRequest = request;
-        draftCount = (request.ProtocolId == "C2" ? 0 : request.Repetitions ?? CoreProtocols.Find(request.ProtocolId).DefaultCount).ToString(CultureInfo.InvariantCulture);
+        draftCount = (CoreTemplate.IsEasy(request.ProtocolId) ? 0 : request.Repetitions ?? CoreProtocols.Find(request.ProtocolId).DefaultCount).ToString(CultureInfo.InvariantCulture);
         var target = request.Targets ?? new CoreTargets();
         targetMode = target.Mode;
         draftWork = TargetValue(target.Work, target.Mode);
@@ -476,11 +487,11 @@ public partial class StartRunPage
         try
         {
             if (editingShortcutId is not null && string.IsNullOrWhiteSpace(draftName)) { Fail("Enter a shortcut name.", "edit-name"); return; }
-            if (draftRequest.ProtocolId != "C2" && !ValidCount) { Fail("Use a whole repetition count within the displayed limits.", "rep-count"); return; }
+            if (!CoreTemplate.IsEasy(draftRequest.ProtocolId) && !ValidCount) { Fail("Use a whole repetition count within the displayed limits.", "rep-count"); return; }
             var targets = targetMode == CoreTargetMode.None ? new CoreTargets() : new(targetMode,
-                ParseTarget(draftWork, targetMode, false), draftRequest.ProtocolId == "C2" ? null : ParseTarget(draftRecovery, targetMode, true));
-            var request = draftRequest with { Repetitions = draftRequest.ProtocolId == "C2" ? null : CountValue, Targets = targets };
-            if (editingShortcutId is not null && request.ProtocolId == "C2")
+                ParseTarget(draftWork, targetMode, false), CoreTemplate.IsEasy(draftRequest.ProtocolId) ? null : ParseTarget(draftRecovery, targetMode, true));
+            var request = draftRequest with { Repetitions = CoreTemplate.IsEasy(draftRequest.ProtocolId) ? null : CountValue, Targets = targets };
+            if (editingShortcutId is not null && CoreTemplate.IsEasy(request.ProtocolId))
             {
                 if (!int.TryParse(draftDuration, out var duration)) { Fail("Choose a whole duration from 20 to 120 minutes.", "edit-c2-duration"); return; }
                 request = request with { ContinuousMinutes = duration };
@@ -491,7 +502,7 @@ public partial class StartRunPage
                 {
                     Repetitions = request.Repetitions,
                     Targets = request.Targets,
-                    ContinuousMinutes = editingShortcutId is not null && request.ProtocolId == "C2" ? request.ContinuousMinutes : saved.ContinuousMinutes
+                    ContinuousMinutes = editingShortcutId is not null && CoreTemplate.IsEasy(request.ProtocolId) ? request.ContinuousMinutes : saved.ContinuousMinutes
                 };
             }
 
@@ -508,7 +519,7 @@ public partial class StartRunPage
                     };
                 }
 
-                return request.ProtocolId == "C2" ? current with { C2Selection = ApplyTarget(current.C2Selection) }
+                return CoreTemplate.IsEasy(request.ProtocolId) ? current with { C2Selection = ApplyTarget(current.C2Selection) }
                     : current with { C1Selections = [.. current.C1Selections.Select(value => value.ProtocolId == request.ProtocolId ? ApplyTarget(value) : value)] };
             }))
             {

@@ -2,7 +2,14 @@ namespace LoopCx.Features.ActiveRun;
 
 public enum PauseReason { None, Manual, Automatic }
 public enum RunPhase { Warmup, Work, Recovery, Cooldown }
-public sealed record TimedPhase(RunPhase Kind, TimeSpan Duration, int TargetRpe);
+public sealed record TimedPhase(RunPhase Kind, TimeSpan? Duration, int? TargetRpe)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool EndsOnCommand => Kind == RunPhase.Work && Duration is null && TargetRpe is null;
+
+    internal bool IsValid => EndsOnCommand || (Enum.IsDefined(Kind)
+        && Duration is { } duration && duration > TimeSpan.Zero && TargetRpe is >= 1 and <= 10);
+}
 public sealed record CompletedPhase(TimedPhase Plan, TimeSpan ActiveTime);
 
 /// <summary>Owns timed phase transitions independently of Android and the UI.</summary>
@@ -15,9 +22,9 @@ public sealed class TimedSession
     public TimedSession(IEnumerable<TimedPhase> plan)
     {
         phases = plan.ToList();
-        if (phases.Count == 0 || phases.Any(p => p.Duration <= TimeSpan.Zero ||
-            p.TargetRpe is < 1 or > 10))
-            throw new ArgumentException("Every phase needs positive duration and target RPE 1–10.", nameof(plan));
+        if (phases.Count == 0 || phases.Any(phase => !phase.IsValid)
+            || (phases.Count != 1 && phases.Any(phase => phase.EndsOnCommand)))
+            throw new ArgumentException("Choose timed phases or one manual-finish Work phase.", nameof(plan));
     }
 
     public IReadOnlyList<TimedPhase> Plan => phases.AsReadOnly();
@@ -30,7 +37,7 @@ public sealed class TimedSession
     public TimeSpan PhaseActiveTime { get; private set; }
     public TimeSpan TotalActiveTime { get; private set; }
     public TimeSpan MainActiveTime { get; private set; }
-    public TimeSpan Remaining => Current is { } phase ? phase.Duration - PhaseActiveTime : TimeSpan.Zero;
+    public TimeSpan Remaining => Current?.Duration is { } duration ? duration - PhaseActiveTime : TimeSpan.Zero;
 
     // The caller supplies elapsed monotonic time, allowing deterministic simulation.
     public void Advance(TimeSpan elapsed, Action<RunPhase?, TimeSpan>? phaseChanged = null)
@@ -40,14 +47,14 @@ public sealed class TimedSession
         var processed = TimeSpan.Zero;
         while (elapsed > TimeSpan.Zero && Current is { } phase)
         {
-            var consumed = elapsed < Remaining ? elapsed : Remaining;
+            var consumed = phase.EndsOnCommand || elapsed < Remaining ? elapsed : Remaining;
             PhaseActiveTime += consumed;
             TotalActiveTime += consumed;
             if (phase.Kind is RunPhase.Work or RunPhase.Recovery)
                 MainActiveTime += consumed;
             elapsed -= consumed;
             processed += consumed;
-            if (Remaining == TimeSpan.Zero)
+            if (!phase.EndsOnCommand && Remaining == TimeSpan.Zero)
             {
                 FinishPhase();
                 phaseChanged?.Invoke(Current?.Kind, processed);
@@ -109,6 +116,15 @@ public sealed class TimedSession
     public bool SkipPreparation()
     {
         if (Current?.Kind is not (RunPhase.Warmup or RunPhase.Cooldown)) return false;
+        FinishPhase();
+        return true;
+    }
+
+    public bool FinishManualPhase()
+    {
+        if (Current?.EndsOnCommand != true)
+            return false;
+
         FinishPhase();
         return true;
     }

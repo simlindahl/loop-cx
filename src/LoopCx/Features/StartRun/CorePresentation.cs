@@ -7,7 +7,7 @@ public static class CorePresentation
 {
     public static string Dose(CoreStartRequest request)
     {
-        if (request.ProtocolId == "C2") return $"{request.ContinuousMinutes ?? 45} min continuous";
+        if (CoreTemplate.IsEasy(request.ProtocolId)) return $"{request.ContinuousMinutes ?? 45} min continuous";
         var protocol = CoreProtocols.Find(request.ProtocolId);
         var count = request.Repetitions ?? protocol.DefaultCount;
         return protocol.WorkSeconds % 60 == 0 && protocol.RecoverySeconds % 60 == 0
@@ -17,7 +17,7 @@ public static class CorePresentation
 
     public static string DoseExplanation(CoreStartRequest request)
     {
-        if (request.ProtocolId == "C2") return Dose(request);
+        if (CoreTemplate.IsEasy(request.ProtocolId)) return Dose(request);
         var protocol = CoreProtocols.Find(request.ProtocolId);
         var count = request.Repetitions ?? protocol.DefaultCount;
         static string Time(int seconds) => seconds % 60 == 0 ? $"{seconds / 60} minutes" : $"{seconds} seconds";

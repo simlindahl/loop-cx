@@ -25,8 +25,11 @@ def duration_ticks(value):
 
 def phase(value):
     kind = value["Kind"]
-    ticks = duration_ticks(value["Duration"])
+    duration = value["Duration"]
     rpe = value["TargetRpe"]
+    if type(kind) is int and kind == 1 and duration is None and rpe is None:
+        return {"kind": "Work", "durationTicks": None, "targetRpe": None}
+    ticks = duration_ticks(duration)
     if type(kind) is not int or kind not in range(4) or ticks <= 0 or type(rpe) is not int or rpe not in range(1, 11):
         raise ValueError("Invalid frozen phase")
     return {"kind": PHASES[kind], "durationTicks": ticks, "targetRpe": rpe}
@@ -66,12 +69,13 @@ def split_policy(snapshot):
     if distance is None or "SplitPolicy" not in distance:
         return None
     policy = distance["SplitPolicy"]
-    if not isinstance(policy, dict) or type(policy.get("Version")) is not int or policy["Version"] != 1:
+    if not isinstance(policy, dict) or type(policy.get("Version")) is not int or policy["Version"] not in (1, 2):
         raise ValueError("Unsupported split policy version")
-    basis, interval = policy.get("Basis"), policy.get("Interval")
+    version, basis, interval = policy["Version"], policy.get("Basis"), policy.get("Interval")
     if type(interval) is not int or not (
-        (basis == "Distance" and 500 <= interval <= 5000 and interval % 500 == 0)
-        or (basis == "Time" and 1 <= interval <= 30)
+        (version == 1 and basis == "Distance" and 500 <= interval <= 5000 and interval % 500 == 0)
+        or (version == 1 and basis == "Time" and 1 <= interval <= 30)
+        or (version == 2 and basis == "Intervals" and interval == 0)
     ):
         raise ValueError("Invalid frozen split basis or interval")
     return policy
@@ -84,6 +88,8 @@ def reconstruct_checkpoint(checkpoint):
     if checkpoint["SchemaVersion"] != 1:
         raise ValueError("Unsupported checkpoint version")
     plan = [phase(value) for value in checkpoint["Plan"]]
+    if any(value["durationTicks"] is None for value in plan) and len(plan) != 1:
+        raise ValueError("Manual-finish Work must be the only phase")
     completed = [{"plan": phase(value["Plan"]), "activeTicks": duration_ticks(value["ActiveTime"])} for value in checkpoint["Completed"]]
     total = duration_ticks(checkpoint["TotalActiveTime"])
     main = duration_ticks(checkpoint["MainActiveTime"])
@@ -119,7 +125,15 @@ def reconstruct_checkpoint(checkpoint):
                 raise ValueError("Split HR coverage does not conserve main")
         if abs(sum(piece["measuredMetres"] for piece in pieces) - main_scope["measuredMetres"]) > 0.001:
             raise ValueError("Split distance does not conserve main")
-        if policy is not None:
+        if policy is not None and policy["Basis"] == "Intervals":
+            interval_durations = [value["activeTicks"] for value in completed
+                                  if value["plan"]["kind"] in ("Work", "Recovery")]
+            if [value["activeTicks"] for value in splits] != interval_durations:
+                raise ValueError("Stored splits disagree with completed Work and Recovery phases")
+            expected_current = current if current_kind in ("Work", "Recovery") else None
+            if (None if pending is None else pending["activeTicks"]) != expected_current:
+                raise ValueError("Current split disagrees with the current interval phase")
+        elif policy is not None:
             by_time = policy["Basis"] == "Time"
             key = "activeTicks" if by_time else "measuredMetres"
             limit = policy["Interval"] * 60 * TICKS if by_time else policy["Interval"]
@@ -418,6 +432,14 @@ def read_export(path):
     original_plan = [phase(value) for value in run["originalPlan"]]
     checkpoint = run["checkpoint"]
     decoded = reconstruct_checkpoint(checkpoint)
+    manual_work = {"kind": "Work", "durationTicks": None, "targetRpe": None}
+    manual = original_plan == [manual_work]
+    if any(value == manual_work for value in original_plan) and not manual:
+        raise ValueError("Manual-finish Work must be the only original phase")
+    if manual != ((run["template"] or {}).get("ProtocolId") == "C2.3"):
+        raise ValueError("Manual-finish Work requires frozen C2.3 Race identity")
+    if manual and (decoded["resolvedPlan"] != original_plan or decoded["snapshot"]["RemainingSeconds"] is not None):
+        raise ValueError("Race must preserve the manual-finish plan without a countdown")
     for rows, key in ((run["events"], "sequence"), (run["locations"], "snapshotOrder"), (run["heartRate"], "sequence")):
         values = [row[key] for row in rows]
         if any(not isinstance(value, int) or value < 0 for value in values) or values != sorted(set(values)):

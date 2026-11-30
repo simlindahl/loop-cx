@@ -161,10 +161,10 @@ public sealed class RunJournal : SQLiteOpenHelper
         if (RunService.Snapshot is not { ActivityKind: "ghost" } owner || owner.Id != runId)
             throw new ArgumentException("Only the current Ghost owner may arm its save fault.");
         using var source = ReadableDatabase!.RawQuery("SELECT template_metadata FROM runs WHERE id = ? AND status = 'finished'", [sourceId.ToString()])!;
-        if (!source.MoveToFirst()) throw new ArgumentException("Missing synthetic C2 source.");
+        if (!source.MoveToFirst()) throw new ArgumentException("Missing synthetic Race source.");
         var template = JsonSerializer.Deserialize<CoreTemplate>(source.GetString(0) ?? "null");
-        if (template?.TemplateId != "C2" || template.Source != GhostSyntheticSourceFixture.Label)
-            throw new ArgumentException("Only the explicitly labelled synthetic C2 source is eligible.");
+        if (template?.ProtocolId != CoreTemplate.RaceProtocol || template.Source != GhostSyntheticSourceFixture.Label)
+            throw new ArgumentException("Only the explicitly labelled synthetic Race source is eligible.");
         SetSaveFailureForProbe(runId, enabled);
     }
     internal void SetSaveFailureForProbe(Guid runId, bool enabled)
