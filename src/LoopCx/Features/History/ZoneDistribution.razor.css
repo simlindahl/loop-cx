@@ -1,0 +1,42 @@
+.zone-track {
+    display: flex;
+    height: .65rem;
+    margin-block: .75rem;
+    overflow: hidden;
+    border-radius: 1rem;
+    background: var(--cx-line);
+}
+
+.zone-track span {
+    box-sizing: border-box;
+    flex: 0 0 var(--portion);
+    border-inline-end: 1px solid var(--cx-bg);
+}
+
+.zone-track span:last-child {
+    border-inline-end: 0;
+}
+
+.zone-1 { background: #777; }
+.zone-2 { background: #d8d8d8; }
+.zone-3 { background: #b1b1b1; }
+.zone-4 { background: #929292; }
+.zone-5 { background: #888; }
+.unclassified { background: #999; }
+
+.unknown {
+    background: repeating-linear-gradient(135deg, #adadad 0 1px, #505050 1px 4px);
+}
+
+.zone-key {
+    display: flex;
+    align-items: center;
+    gap: .45em;
+    color: var(--cx-muted);
+}
+
+.zone-key span {
+    flex: 0 0 .85em;
+    height: .65em;
+    border-radius: .15em;
+}

@@ -1,0 +1,44 @@
+@using System.Globalization
+
+@if (Segments(Scope) is { Length: > 0 } segments)
+{
+    <div class="zone-track" aria-hidden="true">
+        @foreach (var segment in segments)
+        {
+            <span class="@segment.Kind" style="@($"--portion:{Width(segment.Time, Scope.Active!.Value)}")"></span>
+        }
+    </div>
+    @if (Scope.Unknown > TimeSpan.Zero)
+    {
+        <p class="zone-key"><span class="unknown" aria-hidden="true"></span> No heart-rate data</p>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public StoredZoneScope Scope { get; set; } = StoredMeasurementDetails.Unknown.Whole;
+
+    private static (string Kind, TimeSpan Time)[] Segments(StoredZoneScope scope)
+    {
+        if (scope.Active is not { Ticks: > 0 } active || scope.Known is not { Ticks: >= 0 } known
+            || scope.Unknown is not { Ticks: >= 0 } unknown || (decimal)known.Ticks + unknown.Ticks != active.Ticks)
+        {
+            return [];
+        }
+
+        if (known == TimeSpan.Zero) return [("unknown", unknown)];
+
+        if (scope.Zones.Count == 0 || scope.Outside is not { Ticks: >= 0 } outside
+            || scope.Zones.Any(zone => zone.Active is not { Ticks: >= 0 })
+            || scope.Zones.Sum(zone => (decimal)zone.Active!.Value.Ticks) + outside.Ticks != known.Ticks)
+        {
+            return [];
+        }
+
+        return [.. scope.Zones.Select(zone => (Kind: $"zone-{zone.Number}", Time: zone.Active!.Value))
+            .Concat([(Kind: "unclassified", Time: outside), (Kind: "unknown", Time: unknown)])
+            .Where(segment => segment.Time > TimeSpan.Zero)];
+    }
+
+    private static string Width(TimeSpan time, TimeSpan active) =>
+        ((decimal)time.Ticks / active.Ticks).ToString("0.######%", CultureInfo.InvariantCulture);
+}

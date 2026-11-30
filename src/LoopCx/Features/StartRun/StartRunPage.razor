@@ -86,7 +86,14 @@
         RenderFragment paceReading = @<div>
             <dt>Pace <small>min/km</small></dt>
             <dd>
-                @if (state.LivePace?.DisplaySecondsPerKilometre is { } livePace) { @Pace(livePace) }
+                @if (state.LivePace?.DisplaySecondsPerKilometre is { } livePace)
+                {
+                    @Pace(livePace)
+                    @if (state.LivePace.SecondsPerKilometre is null)
+                    {
+                        <small class="held-pace">Last reading</small>
+                    }
+                }
                 else { <span role="img" aria-label="Unavailable">—</span> }
             </dd>
             @if (state.LivePace?.Trend?.Direction is { } direction)
@@ -136,6 +143,13 @@
                     <strong>@Clock(race ? (long)(state.Statistics?.ObservedElapsed.TotalSeconds ?? 0) : state.RemainingSeconds ?? 0)</strong>
                     <span>@(race ? "race time" : "remaining")</span>
                 </p>
+                @if (state.PhaseProgress is { } progress)
+                {
+                    <progress class="phase-progress" aria-label="Current phase elapsed"
+                        aria-valuetext="@($"{Clock((long)progress.Active.TotalSeconds)} of {Clock((long)progress.Duration.TotalSeconds)} active")"
+                        value="@progress.Active.TotalSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                        max="@progress.Duration.TotalSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)"></progress>
+                }
                 <div class="actions" aria-label="Workout controls">
                     <button type="button" class="primary" @onclick="TogglePause">@(state.Paused ? "Resume" : "Pause")</button>
                     @if (IsAutomatic(state))
