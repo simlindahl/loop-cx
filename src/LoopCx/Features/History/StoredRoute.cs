@@ -75,9 +75,12 @@ public static class StoredRouteProjection
         if (completed.ValueKind != JsonValueKind.Array || completed.GetArrayLength() > phases.Length) return false;
         for (var index = 0; index < completed.GetArrayLength(); index++)
         {
+            var plannedDuration = Field(plan[index], "Duration");
+            var manual = phases.Length == 1 && phases[index] == (int)RunPhase.Work && plannedDuration.ValueKind == JsonValueKind.Null
+                && Field(plan[index], "TargetRpe").ValueKind == JsonValueKind.Null;
             if (Field(completed[index], "Plan").ValueKind != JsonValueKind.Object || !JsonElement.DeepEquals(Field(completed[index], "Plan"), plan[index])
-                || !Duration(Field(plan[index], "Duration"), out var duration) || duration <= TimeSpan.Zero
-                || !Duration(Field(completed[index], "ActiveTime"), out var active) || active < TimeSpan.Zero || active > duration) return false;
+                || !Duration(Field(completed[index], "ActiveTime"), out var active) || active < TimeSpan.Zero
+                || (!manual && (!Duration(plannedDuration, out var duration) || duration <= TimeSpan.Zero || active > duration))) return false;
         }
         var ends = new Dictionary<int, long>();
         long previousEffective = 0;

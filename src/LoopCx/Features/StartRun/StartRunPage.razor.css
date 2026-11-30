@@ -36,8 +36,9 @@ h3 {
 }
 
 .countdown strong {
-    font-size: 3rem;
-    line-height: 1.2;
+    font-size: 3.5rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.05;
     overflow-wrap: anywhere;
 }
 
@@ -201,6 +202,18 @@ th, td {
     font-size: 2.5rem;
     line-height: 1.2;
     overflow-wrap: anywhere;
+}
+
+.run-focus .live-values dl > div {
+    min-width: min(8rem, 100%);
+}
+
+.run-focus .focus-context dd {
+    font-size: 1.25rem;
+}
+
+.run-focus .core-disclosure {
+    margin-top: 1rem;
 }
 
 .order-controls button {

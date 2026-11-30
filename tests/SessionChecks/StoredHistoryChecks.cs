@@ -48,7 +48,7 @@ internal static class StoredHistoryChecks
             SchemaVersion = 1,
             Snapshot = new { Statistics = stats },
             Plan = plan,
-            Completed = plan.Select(phase => new CompletedPhase(phase, phase.Duration)),
+            Completed = plan.Select(phase => new CompletedPhase(phase, phase.Duration!.Value)),
             TotalActiveTime = TimeSpan.FromMinutes(38),
             MainActiveTime = TimeSpan.FromMinutes(23),
             PhaseBoundaries = boundaries
@@ -70,7 +70,7 @@ internal static class StoredHistoryChecks
                 SchemaVersion = 1,
                 Snapshot = new { Statistics = stats },
                 Plan = plan,
-                Completed = plan.Select(phase => new CompletedPhase(phase, phase.Duration))
+                Completed = plan.Select(phase => new CompletedPhase(phase, phase.Duration!.Value))
             })
         }, null);
         var unacknowledged = StoredRunProjection.Detail(snapshot with { ExportStatus = "exported" }, null);

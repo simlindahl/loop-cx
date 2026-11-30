@@ -6,7 +6,7 @@ namespace LoopCx.Features.ActiveRun;
 public sealed record RunNotificationText(string Title, string Text, string ExpandedText, string PhaseCountdown)
 {
     public static RunNotificationText Create(string phase, long remainingSeconds, PauseReason pauseReason,
-        int? currentBpm, double? liveSecondsPerKilometre)
+        int? currentBpm, double? liveSecondsPerKilometre, bool elapsed = false)
     {
         var phaseLabel = phase switch
         {
@@ -15,7 +15,8 @@ public sealed record RunNotificationText(string Title, string Text, string Expan
             _ => phase
         };
         var remaining = Math.Max(0, remainingSeconds);
-        var countdown = string.Create(CultureInfo.InvariantCulture, $"{remaining / 60}:{remaining % 60:00} remaining");
+        var clockLabel = elapsed ? "elapsed" : "remaining";
+        var countdown = string.Create(CultureInfo.InvariantCulture, $"{remaining / 60}:{remaining % 60:00} {clockLabel}");
         var phaseCountdown = $"{phaseLabel} · {countdown}";
         var heartRate = currentBpm is > 0 ? currentBpm.Value.ToString(CultureInfo.InvariantCulture) + " bpm" : "unavailable";
         var pace = liveSecondsPerKilometre is { } seconds && double.IsFinite(seconds) && seconds > 0

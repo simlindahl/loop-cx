@@ -76,20 +76,25 @@ public static class GhostStoredSource
     public static RouteCapturePolicy Pilot { get; } = new("stored-main-source-v2-pilot", DistancePolicy.Pilot.MaximumGap,
         DistancePolicy.Pilot.MaximumAccuracyMetres, DistancePolicy.Pilot.MaximumSpeedMetresPerSecond);
 
-    public static bool IsContinuous(CoreTemplate? template, IReadOnlyList<TimedPhase>? plan) =>
+    public static bool IsRaceSource(CoreTemplate? template, IReadOnlyList<TimedPhase>? plan) =>
+        template is { TemplateId: "C2", Category: "continuous", ProtocolId: CoreTemplate.RaceProtocol }
+        && plan is [{ EndsOnCommand: true }];
+
+    private static bool IsArchivedContinuous(CoreTemplate? template, TimedPhase[]? plan) =>
         template is { Category: "continuous" } && (template.ProtocolId ?? template.TemplateId) == "C2"
-        && plan is { Count: > 0 } && plan.Count(phase => phase?.Kind == RunPhase.Work) == 1
-        && plan.All(phase => phase is not null && phase.Kind is RunPhase.Warmup or RunPhase.Work or RunPhase.Cooldown)
-        && plan.Select(phase => phase.Kind).Distinct().Count() == plan.Count
+        && plan is { Length: > 0 } && plan.Count(phase => phase?.Kind == RunPhase.Work) == 1
+        && plan.All(phase => phase is { IsValid: true, EndsOnCommand: false }
+            && phase.Kind is RunPhase.Warmup or RunPhase.Work or RunPhase.Cooldown)
+        && plan.Select(phase => phase.Kind).Distinct().Count() == plan.Length
         && plan.Select(phase => phase.Kind).SequenceEqual(plan.Select(phase => phase.Kind).OrderBy(kind => kind == RunPhase.Warmup ? 0 : kind == RunPhase.Work ? 1 : 2));
 
     public static StoredGhostCapture Capture(ExportJournalSnapshot source, string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        if (source.Status != "finished") throw new InvalidDataException("Finish and save the continuous run first.");
+        if (source.Status != "finished") throw new InvalidDataException("Finish and save the Race first.");
         ExportRunV1.Validate(source);
         ExportRunV2.ValidatePoints(source.Id, source.Locations);
-        var clock = ReadFrozenClock(source.Checkpoint, source.Template, source.ObservedElapsedMilliseconds, source.StartedUtc);
+        var clock = ReadFrozenClock(source.Checkpoint, source.Template, source.ObservedElapsedMilliseconds, source.StartedUtc, requireRace: true);
         var (start, from, to, sourceUtc) = clock;
         var zone = TimeZoneInfo.FindSystemTimeZoneById(start.TimeZoneId);
         if (zone.GetUtcOffset(sourceUtc) != TimeSpan.FromSeconds(start.UtcOffsetSeconds))
@@ -145,7 +150,7 @@ public static class GhostStoredSource
 
     // Validates persisted anchors only. Archive reads must never consult today's zone rules.
     internal static (RunStartContext Start, long From, long To, DateTimeOffset SourceUtc) ReadFrozenClock(
-        JsonElement checkpoint, JsonElement? templateJson, long observedMilliseconds, string startedUtc)
+        JsonElement checkpoint, JsonElement? templateJson, long observedMilliseconds, string startedUtc, bool requireRace = false)
     {
         if (!checkpoint.TryGetProperty("SchemaVersion", out var version) || version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var schema) || schema != 1
             || checkpoint.GetProperty("Snapshot").GetProperty("Phase").GetString() != "Finished")
@@ -153,10 +158,12 @@ public static class GhostStoredSource
         var template = templateJson?.ValueKind == JsonValueKind.Null ? null : templateJson?.Deserialize<CoreTemplate>();
         var plan = checkpoint.GetProperty("Plan").Deserialize<TimedPhase[]>()
             ?? throw new InvalidDataException("The saved phase plan is unavailable.");
-        if (!IsContinuous(template, plan)) throw new InvalidDataException("Only a recorded continuous C2 source can supply a Ghost route.");
+        if (!IsRaceSource(template, plan) && (requireRace || !IsArchivedContinuous(template, plan)))
+            throw new InvalidDataException("Only a recorded C2.3 Race can supply a new Ghost route.");
         var completed = checkpoint.GetProperty("Completed").Deserialize<CompletedPhase[]>();
         if (completed is null || completed.Length != plan!.Length || completed.Where((phase, index) => phase is null
-            || phase.Plan != plan[index] || phase.ActiveTime < TimeSpan.Zero || phase.ActiveTime > phase.Plan.Duration).Any())
+            || phase.Plan != plan[index] || phase.ActiveTime < TimeSpan.Zero
+            || (phase.Plan.Duration is { } duration && phase.ActiveTime > duration)).Any())
             throw new InvalidDataException("The saved continuous phase instances are unavailable.");
         var start = checkpoint.GetProperty("StartContext").Deserialize<RunStartContext>()
             ?? throw new InvalidDataException("The source start clock and local zone were not recorded.");

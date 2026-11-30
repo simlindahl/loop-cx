@@ -41,11 +41,12 @@ public static class RunAudioText
         + $" Live pace {Pace(livePace)}. Heart rate {HeartRate(freshHeartRate)}.";
     }
 
-    public static string Phase(RunPhase? phase, TimeSpan remaining, int repetition, int repetitions)
+    public static string Phase(RunPhase? phase, TimeSpan remaining, int repetition, int repetitions, bool manualRace = false)
     {
         return phase switch
         {
             RunPhase.Warmup => $"Warm-up. {Time(remaining)} remaining.",
+            RunPhase.Work when manualRace => "Race started.",
             RunPhase.Work => $"Work, {repetition} of {repetitions}. {Time(remaining)} remaining.",
             RunPhase.Recovery => $"Recovery. {Time(remaining)} remaining.",
             RunPhase.Cooldown => $"Cool-down. {Time(remaining)} remaining.",

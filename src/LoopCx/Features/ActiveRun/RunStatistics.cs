@@ -5,6 +5,24 @@ public sealed record MeasuredStatistics(TimeSpan ActiveTime, double MeasuredMetr
 {
     public double? AveragePaceSecondsPerKilometre => UnknownGpsActiveTime == TimeSpan.Zero && MeasuredMetres > 0
         ? ActiveTime.TotalSeconds * 1000 / MeasuredMetres : null;
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public double? PartialGpsPaceSecondsPerKilometre =>
+        PartialGpsPace(ActiveTime, KnownGpsActiveTime, UnknownGpsActiveTime, MeasuredMetres);
+
+    internal static double? PartialGpsPace(TimeSpan active, TimeSpan? known, TimeSpan? unknown, double metres)
+    {
+        if (known is not { } measured || unknown is not { } gap || measured <= TimeSpan.Zero
+            || measured >= active || gap != active - measured || metres <= 0 || !double.IsFinite(metres))
+        {
+            return null;
+        }
+
+        var pace = measured.TotalSeconds * 1000 / metres;
+
+        return pace > 0 && pace < TimeSpan.MaxValue.TotalSeconds ? pace : null;
+    }
+
     public double? AverageHeartRate { get; init; }
     public TimeSpan KnownHeartRateActiveTime { get; init; }
     public TimeSpan UnknownHeartRateActiveTime => ActiveTime - KnownHeartRateActiveTime;

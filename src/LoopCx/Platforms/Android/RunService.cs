@@ -118,6 +118,13 @@ public sealed partial class RunService : Service, ILocationListener
         else context.StartService(intent);
     }
 
+    public static void FinishRace(Guid runId)
+    {
+        var context = global::Android.App.Application.Context;
+        context.StartService(new Intent(context, typeof(RunService)).SetAction("finish-race")
+            .PutExtra("run-id", runId.ToString()));
+    }
+
     public override StartCommandResult OnStartCommand(Intent? intent, StartCommandFlags flags, int startId)
     {
         var command = intent?.Action;
@@ -204,7 +211,6 @@ public sealed partial class RunService : Service, ILocationListener
             try
             {
                 var preferences = CorePreferences.Load();
-                splitPolicy = preferences.EffectiveSplits;
                 var request = command == "start-core"
                     ? System.Text.Json.JsonSerializer.Deserialize<CoreStartRequest>(intent?.GetStringExtra("core-start") ?? "")
                         ?? throw new ArgumentException("Choose an official Core workout.")
@@ -218,6 +224,8 @@ public sealed partial class RunService : Service, ILocationListener
 
                 var effectiveAudio = preferences.AudioFor(request);
                 var resolved = CoreTemplate.Resolve(request with { Audio = effectiveAudio }, preferences.WarmupCooldown);
+                splitPolicy = resolved.Session.Plan.Any(static phase => phase.Kind == RunPhase.Recovery)
+                    ? SplitPolicy.Intervals : preferences.EffectiveSplits;
                 var savedHeartRate = HeartRatePreferences.Load();
                 heartRateConfiguration = savedHeartRate.Configuration with { Zones = Array.AsReadOnly(savedHeartRate.Configuration.Zones.ToArray()) };
                 heartRate = new RunHeartRate(heartRateConfiguration, savedHeartRate.ConfigurationError);
@@ -322,10 +330,13 @@ public sealed partial class RunService : Service, ILocationListener
             "resume" => session.Resume(),
             "extend" => session.Extend(),
             "skip" => session.SkipPreparation(),
+            "finish-race" => template.ProtocolId == CoreTemplate.RaceProtocol
+                && Guid.TryParse(intent?.GetStringExtra("run-id"), out var raceOwner) && raceOwner == id
+                && session.FinishManualPhase(),
             _ => false
         };
 #if DEBUG
-        if (command == "complete" && !session.IsFinished)
+        if (command == "complete" && !session.IsFinished && session.Current?.EndsOnCommand != true)
         {
             session.Resume();
             var simulatedCursor = TimeSpan.FromMilliseconds(lastTick);
@@ -333,7 +344,7 @@ public sealed partial class RunService : Service, ILocationListener
             // Use the actual remaining finite plan, including runtime extensions, rather than a fixed cap.
             // Reaching every remaining boundary (including finish) marks all artificial pieces synthetic.
             var remainingPlan = session.Plan.Skip(session.PhaseIndex + 1)
-                .Aggregate(session.Remaining, static (remaining, phase) => remaining + phase.Duration);
+                .Aggregate(session.Remaining, static (remaining, phase) => remaining + phase.Duration!.Value);
             session.Advance(remainingPlan, (next, consumed) =>
             {
                 var simulatedAt = TimeSpan.FromMilliseconds(lastTick) + consumed;
@@ -470,8 +481,9 @@ public sealed partial class RunService : Service, ILocationListener
             terminalSaveCaptured = session.IsFinished;
         }
         saveBuffer.Save(journal.Commit, explicitRetry);
-        Snapshot = CreateSnapshot() with { Storage = saveBuffer.Status };
-        PublishAudio(Snapshot);
+        var publishedSnapshot = CreateSnapshot() with { Storage = saveBuffer.Status };
+        Snapshot = publishedSnapshot;
+        PublishAudio(publishedSnapshot);
         ((NotificationManager)GetSystemService(NotificationService)!).Notify(NotificationId, BuildNotification());
 #if DEBUG
         if (session.IsFinished && OperatingSystem.IsAndroidVersionAtLeast(33)) nativeProbe?.Stop();
@@ -479,7 +491,7 @@ public sealed partial class RunService : Service, ILocationListener
         finishLogged |= session.IsFinished && saveBuffer.Status.State == "saved";
         Changed?.Invoke();
 #if DEBUG
-        global::Android.Util.Log.Info("LoopRun", System.Text.Json.JsonSerializer.Serialize(Snapshot));
+        LogSmokeSnapshot(publishedSnapshot);
 #endif
         if (session.IsFinished && saveBuffer.Status.State == "saved")
         {
@@ -487,6 +499,29 @@ public sealed partial class RunService : Service, ILocationListener
             StopSelf();
         }
     }
+
+#if DEBUG
+    private static void LogSmokeSnapshot(RunSnapshot state)
+    {
+        // Keep the smoke-test payload within one logcat entry even when a run has many splits.
+        var snapshot = new
+        {
+            state.Id,
+            state.Phase,
+            state.Paused,
+            state.ActiveSeconds,
+            state.RemainingSeconds,
+            state.Locations,
+            state.TemplateId,
+            FrozenTemplate = state.FrozenTemplate is { } template ? new { template.ProtocolId } : null,
+            Statistics = state.Statistics is { } statistics
+                ? new { statistics.Version, statistics.ObservedElapsed, statistics.HasSyntheticTime, statistics.Total, statistics.Main }
+                : null
+        };
+
+        _ = Android.Util.Log.Info("LoopRun", System.Text.Json.JsonSerializer.Serialize(snapshot));
+    }
+#endif
 
     private DeviationObservation DeviationInput()
     {
@@ -508,7 +543,8 @@ public sealed partial class RunService : Service, ILocationListener
         if (cue?.PhasePriority == true)
         {
             audio.Speak(RunAudioText.Phase(session.Current?.Kind, session.Remaining,
-                state.WorkRepetition ?? 0, state.WorkRepetitions ?? 0), AudioCueKind.Phase);
+                state.WorkRepetition ?? 0, state.WorkRepetitions ?? 0,
+                manualRace: session.Current?.EndsOnCommand == true), AudioCueKind.Phase);
         }
         else if (coaching is not null)
         {
@@ -528,7 +564,7 @@ public sealed partial class RunService : Service, ILocationListener
         var measuredStatistics = statistics.Snapshot(TimeSpan.FromMilliseconds(lastTick - startedMonotonic),
             measuredDistance, session.Current?.Kind is RunPhase.Work or RunPhase.Recovery);
 
-        if (measuredDistance.SplitPolicy?.Basis == SplitBasis.Time)
+        if (measuredDistance.SplitPolicy?.Basis is SplitBasis.Time or SplitBasis.Intervals)
         {
             measuredDistance = measuredDistance with
             {
@@ -540,7 +576,8 @@ public sealed partial class RunService : Service, ILocationListener
 
         return new(id, session.Current?.Kind.ToString() ?? "Finished",
             session.IsPaused, (long)session.TotalActiveTime.TotalSeconds,
-            (long)Math.Ceiling(session.Remaining.TotalSeconds), locations, gpsStatus, template.TemplateId, measuredDistance,
+            template.ProtocolId == CoreTemplate.RaceProtocol ? null : (long)Math.Ceiling(session.Remaining.TotalSeconds),
+            locations, gpsStatus, template.TemplateId, measuredDistance,
             motion?.Snapshot(session.PauseReason), measuredStatistics, template,
             session.Current?.TargetRpe, session.Completed.Count(static phase => phase.Plan.Kind == RunPhase.Work)
                 + (session.Current?.Kind == RunPhase.Work ? 1 : 0), session.Plan.Count(static phase => phase.Kind == RunPhase.Work),
@@ -703,8 +740,10 @@ public sealed partial class RunService : Service, ILocationListener
         var pauseReason = !state.Paused ? PauseReason.None
             : state.Motion?.PauseReason == PauseReason.Automatic ? PauseReason.Automatic : PauseReason.Manual;
         if (state.Ghost is { } race) return BuildGhostNotification(state, race, pendingOpen);
-        var text = RunNotificationText.Create(state.Phase, state.RemainingSeconds!.Value, pauseReason,
-            state.HeartRate?.CurrentBpm, state.LivePace?.SecondsPerKilometre);
+        var isRace = state.FrozenTemplate?.ProtocolId == CoreTemplate.RaceProtocol;
+        var clockSeconds = isRace ? (long)(state.Statistics?.ObservedElapsed.TotalSeconds ?? 0) : state.RemainingSeconds ?? 0;
+        var text = RunNotificationText.Create(isRace ? "Race" : state.Phase, clockSeconds, pauseReason,
+            state.HeartRate?.CurrentBpm, state.LivePace?.SecondsPerKilometre, elapsed: isRace);
         var builder = new Notification.Builder(this, ChannelId)
             .SetSmallIcon(global::Android.Resource.Drawable.IcMediaPlay)
             .SetContentTitle(text.Title)

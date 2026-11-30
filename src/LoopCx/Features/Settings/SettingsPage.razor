@@ -43,10 +43,10 @@
             {
                 <p role="alert">@splitError</p>
             }
-            <p>Applies to new C1 and C2 runs, including shortcuts.</p>
+            <p>Applies to new Steady runs, including shortcuts. Interval workouts split automatically by work and recovery.</p>
             @if (TimeSplits)
             {
-                <p>Time splits count active main-set time, including planned recovery. Warm-up, cool-down and pauses are excluded.</p>
+                <p>Time splits count active main-set time. Pauses are excluded.</p>
             }
             <div class="actions">
                 <button class="primary" type="submit" disabled="@(DraftSplits is null)">Save split setting</button>

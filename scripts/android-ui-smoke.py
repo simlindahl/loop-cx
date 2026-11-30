@@ -308,19 +308,22 @@ try:
     button(reachable_button("saved-history-training", "Training"), "Training", tap=True)
     large_idle = capture("idle-large-text", "Start C1.2")
     reachable_button("idle-large-c1", "Start C1.2")
-    reachable_button("idle-large-c2", "Start C2")
+    reachable_button("idle-large-c2", "Start Easy")
     # Return to normal scale before selecting the second Core card.
     adb("shell", "settings", "put", "system", "font_scale", "1.0")
     open_app()
-    c2_idle = capture("c2-idle", "Start C2")
-    c2_start = reachable_button("idle-start-c2", "Start C2")
+    c2_idle = capture("c2-idle", "Start Easy")
+    c2_start = reachable_button("idle-start-c2", "Start Easy")
     c2_tapped_at = time.monotonic()
-    button(c2_start, "Start C2", tap=True)
+    button(c2_start, "Start Easy", tap=True)
     c2_running = capture("c2-running", "Pause")
     c2 = wait_snapshot(lambda s: s.get("TemplateId") == "C2" and not s["Paused"])
     capture_elapsed = math.ceil(time.monotonic() - c2_tapped_at)
     assert c2["Phase"] == "Work" and max(0, 2700 - capture_elapsed - 2) <= c2["RemainingSeconds"] <= 2700
     assert c2["ActiveSeconds"] + c2["RemainingSeconds"] == 2700, "C2 has exactly 45 active minutes"
+    reachable_text("easy-focus", "Heart-rate zone")
+    button(reachable_button("easy-run-details", "Run details"), "Run details", tap=True)
+    reachable_text("easy-expanded-measurements", "Main coverage:")
     report["c2CaptureElapsedSeconds"] = capture_elapsed
     assert not any(n.get("text") in ["+1 min", "Start main run"] for n in c2_running.iter("node"))
     adb("shell", "am", "start", "-n", PACKAGE + "/.MainActivity", "--es", "loop-command", "start")
@@ -335,7 +338,25 @@ try:
     adb("shell", "am", "start", "-n", PACKAGE + "/.MainActivity", "--es", "loop-command", "complete")
     capture("c2-saved", "Run saved locally.")
     button(reachable_button("c2-saved-back", "Back to training"), "Back to training", tap=True)
-    capture("c2-finished", "Start C2")
+    capture("c2-finished", "Start Easy")
+    button(reachable_button("race-card", "C2.3 · Race"), "C2.3 · Race", tap=True)
+    button(reachable_button("race-start", "Start Race"), "Start Race", tap=True)
+    race = wait_snapshot(lambda s: (s.get("FrozenTemplate") or {}).get("ProtocolId") == "C2.3"
+        and s["Phase"] == "Work")
+    assert race["RemainingSeconds"] is None
+    reachable_text("race-elapsed-clock", "race time")
+    button(reachable_button("race-pause", "Pause"), "Pause", tap=True)
+    paused_race = wait_snapshot(lambda s: s["Id"] == race["Id"] and s["Paused"])
+    time.sleep(2)
+    still_paused = wait_snapshot(lambda s: s["Id"] == race["Id"] and s["Paused"]
+        and s["Statistics"]["ObservedElapsed"] != paused_race["Statistics"]["ObservedElapsed"])
+    assert still_paused["ActiveSeconds"] == paused_race["ActiveSeconds"]
+    button(reachable_button("race-resume", "Resume"), "Resume", tap=True)
+    wait_snapshot(lambda s: s["Id"] == race["Id"] and not s["Paused"])
+    button(reachable_button("race-finish", "Finish"), "Finish", tap=True)
+    capture("race-saved", "Run saved locally.")
+    button(reachable_button("race-view-run", "View run"), "View run", tap=True)
+    reachable_text("race-stored-clock", "Race time")
     adb("shell", "am", "force-stop", PACKAGE)
     with tempfile.TemporaryDirectory() as temporary:
         db_path = Path(temporary) / "synthetic.db"
@@ -345,7 +366,8 @@ try:
             assert status == "finished"
             plan, metadata = json.loads(plan_json), json.loads(metadata_json)
             assert len(plan) == 1 and plan[0]["TargetRpe"] == 4 and plan[0]["Duration"] == "00:45:00"
-            assert metadata["TemplateId"] == "C2" and metadata["TemplateRevision"] == 2 and metadata["ProtocolId"] == "C2" and metadata["IntendedHeartRateZone"] == 2
+            assert metadata["TemplateId"] == "C2" and metadata["TemplateRevision"] == 3
+            assert metadata["ProtocolId"] == "C2.1" and metadata["ProtocolRevision"] == 1 and metadata["IntendedHeartRateZone"] == 2
             assert metadata["Targets"]["Mode"] == 0 and metadata["IsPersonalised"] is False
             assert db.execute("SELECT COUNT(*) FROM export_queue WHERE run_id=?", (c2["Id"],)).fetchone()[0] == 1
             report["c2FrozenMetadata"] = metadata
@@ -357,6 +379,9 @@ try:
                 assert statistics["Total"]["ActiveTime"] == checkpoint["TotalActiveTime"]
                 assert statistics["Main"]["ActiveTime"] == checkpoint["MainActiveTime"]
                 assert statistics["CurrentSplit"] is None
+                if checked_id == run_id:
+                    assert checkpoint["Snapshot"]["Distance"]["SplitPolicy"]["Basis"] == "Intervals"
+                    assert len(statistics["CompletedSplits"]) == 9
                 for scope in [statistics["Total"], statistics["Main"], *statistics["CompletedSplits"]]:
                     assert scope["KnownGpsActiveTime"] == "00:00:00"
                     assert scope["UnknownGpsActiveTime"] == scope["ActiveTime"]
@@ -370,6 +395,17 @@ try:
             c1_plan = json.loads(db.execute("SELECT initial_plan FROM runs WHERE id=?", (run_id,)).fetchone()[0])
             assert len(c1_plan) == 11 and c1_plan[0]["Duration"] == "00:04:00" and c1_plan[-1]["Duration"] == "00:03:00"
             assert db.execute("SELECT COUNT(*) FROM run_events WHERE run_id=? AND command='start'", (run_id,)).fetchone()[0] == 1
+            race_status, race_plan, race_checkpoint, race_elapsed_ms = db.execute(
+                "SELECT status, initial_plan, checkpoint, elapsed_ms FROM runs WHERE id=?", (race["Id"],)).fetchone()
+            assert race_status == "finished"
+            race_phase, = json.loads(race_plan)
+            assert race_phase["Duration"] is None and race_phase["TargetRpe"] is None
+            race_facts = json.loads(race_checkpoint)
+            assert race_facts["Snapshot"]["FrozenTemplate"]["ProtocolId"] == "C2.3"
+            hours, minutes, seconds = map(float, race_facts["TotalActiveTime"].split(":"))
+            assert race_elapsed_ms >= (hours * 3600 + minutes * 60 + seconds + 1) * 1000
+            assert db.execute("SELECT COUNT(*) FROM run_events WHERE run_id=? AND command='finish-race'",
+                (race["Id"],)).fetchone()[0] == 1
         backup = Path(temporary) / "ui-results.db"
         backup.write_bytes(db_path.read_bytes())
         fixture = Path(temporary) / "schema2.db"
@@ -386,7 +422,7 @@ try:
         adb("push", str(fixture), "/data/local/tmp/loop-schema2.db")
         adb("shell", "run-as", PACKAGE, "cp", "/data/local/tmp/loop-schema2.db", "databases/runs-debug.db")
         open_app()
-        capture("schema2-upgraded-idle", "Start C2")
+        capture("schema2-upgraded-idle", "Start Easy")
         adb("shell", "am", "force-stop", PACKAGE)
         db_path.write_bytes(adb("exec-out", "run-as", PACKAGE, "cat", "databases/runs-debug.db", binary=True))
         with closing(sqlite3.connect(db_path)) as db, db:
@@ -397,7 +433,7 @@ try:
             assert db.execute("SELECT COUNT(*) FROM heart_rate").fetchone()[0] == 0
         adb("shell", "run-as", PACKAGE, "rm", "databases/runs-debug.db")
         open_app()
-        capture("fresh-schema7-idle", "Start C2")
+        capture("fresh-schema7-idle", "Start Easy")
         adb("shell", "am", "force-stop", PACKAGE)
         db_path.write_bytes(adb("exec-out", "run-as", PACKAGE, "cat", "databases/runs-debug.db", binary=True))
         with closing(sqlite3.connect(db_path)) as db, db:

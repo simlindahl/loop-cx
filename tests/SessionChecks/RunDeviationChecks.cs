@@ -146,6 +146,8 @@ internal static class RunDeviationChecks
             && summary.Observe(1, RunPhase.Recovery, false, Seconds(31), 0) is null, "Phase collision consumes summary without replay.");
         Require(RunAudioText.Phase(RunPhase.Work, Seconds(61), 1, 1).Contains("1 minute 1 second", StringComparison.Ordinal)
             && RunAudioText.Phase(RunPhase.Recovery, Seconds(122), 1, 1).Contains("2 minutes 2 seconds", StringComparison.Ordinal), "Speech time units must agree with their quantities.");
+        Require(RunAudioText.Phase(RunPhase.Work, TimeSpan.Zero, 1, 1, manualRace: true) == "Race started.",
+            "The manual-finish Race start cue has no timed countdown or Work repetition.");
 
         Console.WriteLine("PASS: deviation strict boundaries, frozen zones, continuity/gaps, reset/retro, one-cue latch, pending validity and audio priority.");
     }

@@ -8,6 +8,9 @@ public sealed record StoredSplit(int Number, bool FinalPartial, TimeSpan Active,
     double? Pace, double? HeartRate, TimeSpan? GpsKnown, TimeSpan? GpsUnknown, TimeSpan? HrKnown, TimeSpan? HrUnknown)
 {
     public bool HasMeasuredDistance => Metres > 0 || GpsKnown > TimeSpan.Zero;
+    public RunPhase? Phase { get; init; }
+    public int? Repetition { get; init; }
+    public double? PartialGpsPaceSecondsPerKilometre => MeasuredStatistics.PartialGpsPace(Active, GpsKnown, GpsUnknown, Metres);
 }
 public sealed record StoredPhase(int Number, RunPhase Kind, TimeSpan? Active, TimeSpan? Elapsed);
 public sealed record StoredZone(int Number, int MinimumBpm, int MaximumBpm, TimeSpan? Active);
@@ -34,7 +37,10 @@ public static class StoredMeasurementProjection
             ? !interrupted && Field(distance, "Splits").ValueKind == JsonValueKind.Array ? SplitPolicy.DefaultDistance : null
             : ReadPolicy(savedPolicy);
 
-        return new(supported && policy is not null ? Splits(distance, statistics, policy, interrupted) : null, Phases(checkpoint),
+        var splits = supported && policy is not null
+            ? Splits(distance, statistics, policy, interrupted, checkpoint) : null;
+
+        return new(splits, Phases(checkpoint),
             Zones(supported ? Field(statistics, "Main") : default, configuration),
             Zones(supported ? Field(statistics, "Total") : default, configuration))
         {
@@ -45,6 +51,11 @@ public static class StoredMeasurementProjection
     private static SplitPolicy? ReadPolicy(JsonElement value)
     {
         var basis = Field(value, "Basis");
+        if (Integer(Field(value, "Version")) == 2 && Integer(Field(value, "Interval")) == 0
+            && basis.ValueKind == JsonValueKind.String && basis.GetString() == "Intervals")
+        {
+            return SplitPolicy.Intervals;
+        }
 
         if (Integer(Field(value, "Version")) != 1 || Integer(Field(value, "Interval")) is not { } interval
             || basis.ValueKind != JsonValueKind.String || basis.GetString() is not ("Distance" or "Time"))
@@ -65,7 +76,8 @@ public static class StoredMeasurementProjection
         }
     }
 
-    private static StoredSplit[]? Splits(JsonElement distance, JsonElement statistics, SplitPolicy policy, bool interrupted)
+    private static StoredSplit[]? Splits(JsonElement distance, JsonElement statistics, SplitPolicy policy,
+        bool interrupted, JsonElement checkpoint)
     {
         var distances = Field(distance, "Splits");
         var scopes = Field(statistics, "CompletedSplits");
@@ -80,6 +92,9 @@ public static class StoredMeasurementProjection
         var current = Field(statistics, "CurrentSplit");
         var currentActive = interrupted ? Duration(Field(current, "ActiveTime")) : null;
         var includeCurrent = currentActive > TimeSpan.Zero;
+        var intervalPhases = policy == SplitPolicy.Intervals
+            ? IntervalPhases(checkpoint, distances.GetArrayLength(), includeCurrent) : null;
+        if (policy == SplitPolicy.Intervals && intervalPhases is null) return null;
 
         for (var index = 0; index < distances.GetArrayLength(); index++)
         {
@@ -96,7 +111,8 @@ public static class StoredMeasurementProjection
 
             var allowPartial = !includeCurrent && index == distances.GetArrayLength() - 1;
 
-            if (ReadSplit(scope, index + 1, active.Value, metres.Value, policy, allowPartial) is not { } split)
+            if (ReadSplit(scope, index + 1, active.Value, metres.Value, policy, allowPartial,
+                intervalPhases?[index]) is not { } split)
             {
                 return null;
             }
@@ -108,7 +124,8 @@ public static class StoredMeasurementProjection
         if (currentActive is { Ticks: > 0 } prefixActive)
         {
             if (Number(Field(current, "MeasuredMetres")) is not { } metres
-                || ReadSplit(current, result.Count + 1, prefixActive, metres, policy, allowPartial: true) is not { FinalPartial: true } prefix)
+                || ReadSplit(current, result.Count + 1, prefixActive, metres, policy, allowPartial: true,
+                    intervalPhases?[result.Count]) is not { FinalPartial: true } prefix)
             {
                 return null;
             }
@@ -127,14 +144,58 @@ public static class StoredMeasurementProjection
         return [.. result];
     }
 
+    private sealed record IntervalPhase(RunPhase Kind, TimeSpan Active, int Repetition, bool Partial);
+
+    private static IntervalPhase[]? IntervalPhases(JsonElement checkpoint, int completedSplits, bool includeCurrent)
+    {
+        var plan = Field(checkpoint, "Plan");
+        var completed = Field(checkpoint, "Completed");
+        if (plan.ValueKind != JsonValueKind.Array || completed.ValueKind != JsonValueKind.Array
+            || completed.GetArrayLength() > plan.GetArrayLength())
+        {
+            return null;
+        }
+
+        var count = completed.GetArrayLength();
+        var repetition = 0;
+        var result = new List<IntervalPhase>();
+
+        for (var index = 0; index < count + (includeCurrent ? 1 : 0); index++)
+        {
+            if (index >= plan.GetArrayLength()) return null;
+            var kind = Integer(Field(plan[index], "Kind"));
+            if (kind != (int)RunPhase.Work && kind != (int)RunPhase.Recovery) continue;
+
+            var phase = (RunPhase)kind.Value;
+            if (phase == RunPhase.Work) repetition++;
+            var partial = index == count;
+            var duration = Duration(Field(plan[index], "Duration"));
+            var active = partial
+                ? Duration(Field(checkpoint, "PhaseActiveTime"))
+                : Duration(Field(completed[index], "ActiveTime"));
+            if (repetition == 0 || duration is not { Ticks: > 0 } || active is not { Ticks: > 0 }
+                || (partial ? active >= duration : active != duration
+                    || Integer(Field(completed[index], "Plan", "Kind")) != kind))
+            {
+                return null;
+            }
+
+            result.Add(new(phase, active.Value, repetition, partial));
+        }
+
+        return result.Count == completedSplits + (includeCurrent ? 1 : 0) ? [.. result] : null;
+    }
+
     private static StoredSplit? ReadSplit(JsonElement scope, int number, TimeSpan active, double metres,
-        SplitPolicy policy, bool allowPartial)
+        SplitPolicy policy, bool allowPartial, IntervalPhase? interval)
     {
         var timeBased = policy.Basis == SplitBasis.Time;
         var progress = timeBased ? active.Ticks : metres;
         var target = timeBased ? TimeSpan.FromMinutes(policy.Interval).Ticks : policy.Interval;
 
-        if (progress > target || (!allowPartial && progress != target) || (timeBased && progress == 0))
+        if (interval is not null
+            ? active != interval.Active
+            : progress > target || (!allowPartial && progress != target) || (timeBased && progress == 0))
         {
             return null;
         }
@@ -151,8 +212,13 @@ public static class StoredMeasurementProjection
         var pace = gpsKnown is not null && gpsUnknown == TimeSpan.Zero ? Number(Field(scope, "AveragePaceSecondsPerKilometre")) : null;
         var hr = hrKnown > TimeSpan.Zero ? Number(Field(scope, "AverageHeartRate")) : null;
 
-        return new(number, progress < target, active, metres, pace is > 0 && pace <= TimeSpan.MaxValue.TotalSeconds ? pace : null,
-            hr is > 0 ? hr : null, gpsKnown, gpsUnknown, hrKnown, hrUnknown);
+        return new(number, interval?.Partial ?? progress < target, active, metres,
+            pace is > 0 && pace <= TimeSpan.MaxValue.TotalSeconds ? pace : null,
+            hr is > 0 ? hr : null, gpsKnown, gpsUnknown, hrKnown, hrUnknown)
+        {
+            Phase = interval?.Kind,
+            Repetition = interval?.Repetition
+        };
     }
 
     private static StoredPhase[]? Phases(JsonElement checkpoint)

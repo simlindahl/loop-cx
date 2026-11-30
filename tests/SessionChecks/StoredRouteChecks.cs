@@ -23,8 +23,8 @@ internal static class StoredRouteChecks
             {
                 SchemaVersion = 1,
                 Plan = plan,
-                Completed = partial ? plan.Take(2).Select(phase => new CompletedPhase(phase, phase.Duration)).ToArray()
-                    : plan.Select(phase => new CompletedPhase(phase, phase.Duration)).ToArray(),
+                Completed = partial ? plan.Take(2).Select(phase => new CompletedPhase(phase, phase.Duration!.Value)).ToArray()
+                    : plan.Select(phase => new CompletedPhase(phase, phase.Duration!.Value)).ToArray(),
                 PhaseBoundaries = partial ? facts.Take(2).ToArray() : facts,
                 StartContext = new RunStartContext("Europe/Stockholm", 3600, 1000),
                 Snapshot = new { Phase = partial ? "Recovery" : "Finished", Motion = new { StartedMonotonicTime = TimeSpan.FromMilliseconds(motionStart) } }

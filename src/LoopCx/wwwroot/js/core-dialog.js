@@ -69,7 +69,7 @@ function liveVisibilityChanged() {
 }
 function syncLiveEffect(key, node, frames, duration, identity) {
     const existing = liveEffects.get(key);
-    if (!node || !duration || document.hidden || typeof systemMotion !== 'boolean' || reducedMotion()) {
+    if (!node || !duration || document.hidden || node.closest('details:not([open])') || typeof systemMotion !== 'boolean' || reducedMotion()) {
         existing?.animation.cancel();
         liveEffects.delete(key);
         return;

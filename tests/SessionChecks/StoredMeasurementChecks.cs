@@ -48,9 +48,13 @@ internal static class StoredMeasurementChecks
         }
 
         var original = checkpoint.ToJsonString();
-        var result = Read(checkpoint).Measurements;
+        var detail = Read(checkpoint);
+        var result = detail.Measurements;
         if (result.Splits is not { Count: 2 } splits || splits[0].FinalPartial || !splits[1].FinalPartial
             || splits[0].Pace != 120 || splits[1].Pace is not null || splits[1].HeartRate != 130
+            || splits[0].PartialGpsPaceSecondsPerKilometre is not null || splits[1].PartialGpsPaceSecondsPerKilometre != 120
+            || detail.Main?.PartialGpsPaceSecondsPerKilometre != 120 || detail.Main.AveragePaceSecondsPerKilometre is not null
+            || checkpoint["Snapshot"]!["Statistics"]!["Main"]!.AsObject().ContainsKey(nameof(MeasuredStatistics.PartialGpsPaceSecondsPerKilometre))
             || result.Phases![1].Active != TimeSpan.FromSeconds(120) || result.Phases[1].Elapsed != TimeSpan.FromSeconds(150)
             || result.Main.Known != TimeSpan.FromSeconds(100) || result.Main.Unknown != TimeSpan.FromSeconds(80)
             || result.Main.Outside != TimeSpan.FromSeconds(10) || result.Whole.Known != TimeSpan.FromSeconds(220)
@@ -61,7 +65,8 @@ internal static class StoredMeasurementChecks
         }
 
         var noGps = new StoredSplit(1, true, TimeSpan.FromMinutes(1), 0, null, null, TimeSpan.Zero, TimeSpan.FromMinutes(1), null, null);
-        if (noGps.HasMeasuredDistance || !(noGps with { GpsKnown = TimeSpan.FromSeconds(1) }).HasMeasuredDistance)
+        if (noGps.HasMeasuredDistance || !(noGps with { GpsKnown = TimeSpan.FromSeconds(1) }).HasMeasuredDistance
+            || noGps.PartialGpsPaceSecondsPerKilometre is not null || (splits[1] with { GpsUnknown = null }).PartialGpsPaceSecondsPerKilometre is not null)
             throw new InvalidOperationException("No supported GPS is unavailable; supported stationary zero remains distinct.");
 
         var missing = checkpoint.DeepClone().AsObject();

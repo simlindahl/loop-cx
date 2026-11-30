@@ -59,8 +59,14 @@ public static class StoredRunProjection
         int? offset = checkpoint.TryGetProperty("StartContext", out var context) && context.ValueKind == JsonValueKind.Object
             && context.TryGetProperty("UtcOffsetSeconds", out var offsetValue) && offsetValue.ValueKind == JsonValueKind.Number && offsetValue.TryGetInt32(out var seconds)
             && seconds is >= -50400 and <= 50400 && seconds % 60 == 0 ? seconds : null;
+        var title = template?.ProtocolId switch
+        {
+            CoreTemplate.EasyProtocol => "C2.1 · Easy",
+            CoreTemplate.RaceProtocol => "C2.3 · Race",
+            _ => template?.ProtocolId ?? template?.TemplateId ?? "Recorded run"
+        };
         return new(row.Id, DateTimeOffset.TryParse(row.StartedUtc, CultureInfo.InvariantCulture, DateTimeStyles.None, out var utc) ? utc : null,
-            template?.ShortcutName ?? template?.ProtocolId ?? template?.TemplateId ?? "Recorded run",
+            template?.ShortcutName ?? title,
             template is null ? "Source unavailable" : $"{template.Source} · {template.ProtocolId ?? template.TemplateId} · revision {template.TemplateRevision}",
             Duration(checkpoint, "TotalActiveTime"), statistics?.Total, interrupted ? "Not exported · interrupted" : ExportLabel(row), statistics?.HasSyntheticTime == true,
             start?.TimeZoneId, offset);
@@ -80,7 +86,8 @@ public static class StoredRunProjection
         var setup = stored.HeartRateSetup is { } heartRate ? heartRate.Deserialize<HeartRateSetup>() : null;
         if (setup?.Configuration?.Zones?.Any(static zone => zone is null) == true)
             throw new InvalidDataException("Malformed stored heart-rate zones.");
-        if (plan?.Any(static phase => phase is null || !Enum.IsDefined(phase.Kind) || phase.Duration <= TimeSpan.Zero) == true
+        if (plan?.Any(static phase => phase is null || !phase.IsValid) == true
+            || (plan?.Any(static phase => phase.EndsOnCommand) == true && !GhostStoredSource.IsRaceSource(template, plan))
             || completed?.Any(static phase => phase is null || phase.Plan is null || phase.ActiveTime < TimeSpan.Zero) == true)
         {
             throw new InvalidDataException("Malformed stored phase plan.");
@@ -107,7 +114,7 @@ public static class StoredRunProjection
         }
         return new(summary, statistics?.Main, Duration(checkpoint, "MainActiveTime"), elapsed, mainElapsed,
             CompletedTime(completed, plan, RunPhase.Warmup), CompletedTime(completed, plan, RunPhase.Cooldown), plan, template?.Targets, setup?.Configuration?.Zones)
-        { Measurements = StoredMeasurementProjection.Read(stored.Checkpoint, setup?.Configuration), IsContinuousGhostSource = GhostStoredSource.IsContinuous(template, plan) };
+        { Measurements = StoredMeasurementProjection.Read(stored.Checkpoint, setup?.Configuration), IsContinuousGhostSource = GhostStoredSource.IsRaceSource(template, plan) };
     }
 
     private static TimeSpan? CompletedTime(CompletedPhase[]? phases, TimedPhase[]? plan, RunPhase kind)

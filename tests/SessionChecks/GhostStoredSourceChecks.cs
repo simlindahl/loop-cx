@@ -12,7 +12,8 @@ internal static class GhostStoredSourceChecks
         // Arrange
         var id = Guid.Parse("45454545-4545-4545-4545-454545454545");
         var utc = new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        TimedPhase[] plan = [new(RunPhase.Work, TimeSpan.FromSeconds(40), 4)];
+        var race = CoreTemplate.Resolve(new(CoreTemplate.RaceProtocol), new());
+        var plan = race.Session.Plan;
         ExportJournalSnapshot Source(bool tails, bool ignored = false)
         {
             var ticks = tails ? Enumerable.Range(0, 10).Select(index => 2 + index * 4).ToArray()
@@ -38,7 +39,7 @@ internal static class GhostStoredSourceChecks
                 SchemaVersion = 1,
                 Snapshot = new { Phase = "Finished" },
                 Plan = plan,
-                Completed = plan.Select(phase => new CompletedPhase(phase, phase.Duration)),
+                Completed = plan.Select(phase => new CompletedPhase(phase, TimeSpan.FromSeconds(40))),
                 PhaseActiveTime = TimeSpan.Zero,
                 TotalActiveTime = TimeSpan.FromSeconds(40),
                 MainActiveTime = TimeSpan.FromSeconds(40),
@@ -46,7 +47,7 @@ internal static class GhostStoredSourceChecks
                 PhaseBoundaries = new[] { new PhaseBoundaryFact(0, null, RunPhase.Work, null, 40000, 40000, utc.AddSeconds(40), utc.AddSeconds(40), false) }
             });
             return new(id, utc.ToString("O"), utc.AddSeconds(40).ToString("O"), 40000, "finished", JsonSerializer.SerializeToElement(plan),
-                JsonSerializer.SerializeToElement(CoreTemplate.C2), null, checkpoint, "disabled_synthetic", [], points, []);
+                JsonSerializer.SerializeToElement(race.Template), null, checkpoint, "disabled_synthetic", [], points, []);
         }
         var fixture = LoopCx.GhostSyntheticSourceFixture.Create(Guid.Parse("91919191-9191-9191-9191-919191919191"));
         var fixtureState = fixture.Latest;
@@ -64,8 +65,9 @@ internal static class GhostStoredSourceChecks
         var fixtureCapture = GhostStoredSource.Capture(fixtureSource, "Synthetic fixture route");
         Require(fixtureCapture.Attempt.Quality == AttemptQuality.InsufficientEvidence && fixtureCapture.Attempt.Elapsed == TimeSpan.FromMinutes(20)
             && fixtureSource.Locations.Count == 300 && !fixtureCapture.Attempt.Points[0].Known && !fixtureCapture.Attempt.Points[^1].Known,
-            "The actual native C2 seed has coherent full Main/boot/UTC/provenance but honest unknown tails/no fabricated benchmark.");
-        _ = StoredRunProjection.Detail(fixtureSource, null);
+            "The actual native Race seed has coherent full Main/boot/UTC/provenance but honest unknown tails/no fabricated benchmark.");
+        Require(StoredRunProjection.Detail(fixtureSource, null).IsContinuousGhostSource,
+            "A saved manual-finish Race opens in History with route capture available.");
         var probeRace = LoopCx.GhostSyntheticSourceFixture.CreateRace(fixtureCapture.Geometry.Route, Guid.NewGuid());
         _ = GhostRaceCheckpoint.Read(JsonSerializer.Serialize(probeRace.Checkpoint(1, 100000)));
         probeRace.End(102000);
@@ -153,10 +155,10 @@ internal static class GhostStoredSourceChecks
             "The archive reader must bind the saved attempt zone identity to source evidence.");
         GhostSourceEvidenceCodec.ValidateAttempt(envelope, captured.Attempt);
         var warmedSource = Source(false);
-        TimedPhase[] warmedPlan = [new(RunPhase.Warmup, TimeSpan.FromSeconds(10), 2), plan[0]];
+        TimedPhase[] warmedPlan = [new(RunPhase.Warmup, TimeSpan.FromSeconds(10), 2), new(RunPhase.Work, TimeSpan.FromSeconds(40), 4)];
         var warmedCheckpoint = JsonNode.Parse(warmedSource.Checkpoint.GetRawText())!;
         warmedCheckpoint["Plan"] = JsonSerializer.SerializeToNode(warmedPlan);
-        warmedCheckpoint["Completed"] = JsonSerializer.SerializeToNode(warmedPlan.Select(phase => new CompletedPhase(phase, phase.Duration)));
+        warmedCheckpoint["Completed"] = JsonSerializer.SerializeToNode(warmedPlan.Select(phase => new CompletedPhase(phase, phase.Duration!.Value)));
         warmedCheckpoint["PhaseBoundaries"] = JsonSerializer.SerializeToNode(new[]
         {
             new PhaseBoundaryFact(0, 1, RunPhase.Warmup, RunPhase.Work, 10000, 10000, utc.AddSeconds(10), utc.AddSeconds(10), false),
@@ -165,6 +167,7 @@ internal static class GhostStoredSourceChecks
         warmedSource = warmedSource with
         {
             OriginalPlan = JsonSerializer.SerializeToElement(warmedPlan),
+            Template = JsonSerializer.SerializeToElement(CoreTemplate.C2),
             Checkpoint = JsonSerializer.SerializeToElement(warmedCheckpoint),
             ObservedElapsedMilliseconds = 50000,
             LastObservedUtc = utc.AddSeconds(50).ToString("O"),
@@ -174,11 +177,26 @@ internal static class GhostStoredSourceChecks
                 UtcMilliseconds = point.UtcMilliseconds + 10000
             }).ToArray()
         };
-        var warmedCapture = GhostStoredSource.Capture(warmedSource, "After recorded warm-up");
-        var warmedEnvelope = GhostSourceEvidenceCodec.Read(warmedCapture.RawJson);
-        GhostSourceEvidenceCodec.ValidateAttempt(warmedEnvelope, warmedCapture.Attempt);
+        Reject(() => GhostStoredSource.Capture(warmedSource, "New route from old C2"),
+            "A historical C2 recording can no longer create a route.");
+        var easy = CoreTemplate.Resolve(new(CoreTemplate.EasyProtocol), new());
+        Reject(() => GhostStoredSource.Capture(warmedSource with { Template = JsonSerializer.SerializeToElement(easy.Template) }, "Easy"),
+            "Easy cannot create a new route.");
+        var legacyEnvelope = envelope with
+        {
+            OriginalPlan = warmedSource.OriginalPlan,
+            Template = warmedSource.Template,
+            Checkpoint = warmedSource.Checkpoint,
+            ObservedElapsedMilliseconds = 50000,
+            LastObservedUtc = warmedSource.LastObservedUtc,
+            MainStartMilliseconds = 10000,
+            MainEndMilliseconds = 50000,
+            MainStartedLocal = utc.AddSeconds(10).ToOffset(TimeSpan.FromHours(1)),
+            LocalStartProvenance = GhostStoredSource.DerivedCivil
+        };
+        var warmedEnvelope = GhostSourceEvidenceCodec.Read(GhostSourceEvidenceCodec.Write(legacyEnvelope));
         Require(warmedEnvelope.MainStartMilliseconds == 10000 && warmedEnvelope.MainEndMilliseconds == 50000
-            && warmedEnvelope.MainStartedLocal.EqualsExact(warmedCapture.Attempt.StartedLocal)
+            && warmedEnvelope.MainStartedLocal.EqualsExact(legacyEnvelope.MainStartedLocal)
             && warmedEnvelope.LocalStartProvenance == GhostStoredSource.DerivedCivil,
             "Main after warm-up freezes capture-derived civil evidence; subsequent reads validate saved facts without resolving current zone rules.");
         Reject(() => GhostSourceEvidenceCodec.Read(GhostSourceEvidenceCodec.Write(warmedEnvelope with

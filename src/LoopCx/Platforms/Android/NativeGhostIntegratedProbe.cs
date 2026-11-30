@@ -66,7 +66,7 @@ internal static class NativeGhostIntegratedProbe
         var buffer = new RunSaveBuffer();
         foreach (var point in batch.Locations) buffer.Add(point);
         buffer.Capture(batch.Latest, batch.Events[0].Command, null);
-        Require(buffer.Save(journal.Commit), "Synthetic C2 commit");
+        Require(buffer.Save(journal.Commit), "Synthetic Race commit");
         var capture = journal.PrepareGhostRoute(id, SourceLabel);
         Require(capture.Attempt.Quality == AttemptQuality.InsufficientEvidence, "Unknown tails cannot become a benchmark");
         Require(journal.ReadFinishedRuns().Finished.Any(row => row.Id == id), "Ordinary History sees the source");
@@ -213,14 +213,15 @@ internal static class GhostSyntheticSourceFixture
     internal static RunSaveBatch Create(Guid id)
     {
         if (id == Guid.Empty) throw new ArgumentException("Use a nonempty owned synthetic identity.");
-        TimedPhase[] plan = [new(RunPhase.Work, TimeSpan.FromMinutes(20), 4)];
-        var template = JsonSerializer.Serialize(CoreTemplate.C2 with { Source = Label });
+        var resolved = CoreTemplate.Resolve(new(CoreTemplate.RaceProtocol), new());
+        var plan = resolved.Session.Plan;
+        var template = JsonSerializer.Serialize(resolved.Template with { Source = Label });
         var checkpoint = JsonSerializer.Serialize(new
         {
             SchemaVersion = 1,
             SaveRevision = 1,
             Plan = plan,
-            Completed = plan.Select(phase => new CompletedPhase(phase, phase.Duration)).ToArray(),
+            Completed = plan.Select(phase => new CompletedPhase(phase, TimeSpan.FromMinutes(20))).ToArray(),
             PhaseBoundaries = new[] { new PhaseBoundaryFact(0, null, RunPhase.Work, null, 1200000, 1200000,
                 Utc.AddMinutes(20), Utc.AddMinutes(20), true) },
             PhaseActiveTime = TimeSpan.Zero,

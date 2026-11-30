@@ -7,21 +7,28 @@ namespace LoopCx.Features.ActiveRun;
 public enum SplitBasis
 {
     Distance,
-    Time
+    Time,
+    Intervals
 }
 
 public sealed record SplitPolicy(int Version, SplitBasis Basis, int Interval)
 {
     public static SplitPolicy DefaultDistance { get; } = new(1, SplitBasis.Distance, 1000);
     public static SplitPolicy DefaultTime { get; } = new(1, SplitBasis.Time, 5);
+    public static SplitPolicy Intervals { get; } = new(2, SplitBasis.Intervals, 0);
 
     [JsonIgnore]
-    public string Label => Basis == SplitBasis.Time
-        ? FormattableString.Invariant($"{Interval} min")
-        : (Interval / 1000d).ToString("0.#", CultureInfo.InvariantCulture) + " km";
+    public string Label => Basis switch
+    {
+        SplitBasis.Intervals => "Intervals",
+        SplitBasis.Time => FormattableString.Invariant($"{Interval} min"),
+        _ => (Interval / 1000d).ToString("0.#", CultureInfo.InvariantCulture) + " km"
+    };
 
     public void Validate()
     {
+        if (this == Intervals) return;
+
         var validInterval = Basis switch
         {
             SplitBasis.Distance => Interval is >= 500 and <= 5000 && Interval % 500 == 0,
@@ -146,6 +153,14 @@ public sealed class RunDistance
     public void Boundary(RunPhase? nextPhase, TimeSpan at, TimeSpan mainActiveTime)
     {
         AcceptedEdge = null;
+        if (splitPolicy == SplitPolicy.Intervals && IsMain(phase) && mainActiveTime > splitStarted)
+        {
+            splits.Add(new(splits.Count + 1, splitMetres, mainActiveTime - splitStarted, splitHasGaps));
+            splitStarted = mainActiveTime;
+            splitMetres = 0;
+            splitHasGaps = false;
+        }
+
         if (IsMain(phase) && IsMain(nextPhase))
         {
             phase = nextPhase; // Main-set distance/time is continuous through planned recovery.
@@ -314,6 +329,14 @@ public sealed class RunDistance
 
     private void AddMain(double metres, TimeSpan from, TimeSpan to)
     {
+        if (splitPolicy == SplitPolicy.Intervals)
+        {
+            AddIntervalSplitDistance(metres, from, to);
+            mainMetres += metres;
+
+            return;
+        }
+
         if (timeInterval > TimeSpan.Zero)
         {
             AddTimedSplitDistance(metres, from, to);
@@ -337,6 +360,39 @@ public sealed class RunDistance
         }
         splitMetres += metres - consumed;
         mainMetres += metres;
+    }
+
+    private void AddIntervalSplitDistance(double metres, TimeSpan from, TimeSpan to)
+    {
+        if (from >= splitStarted || to <= from)
+        {
+            splitMetres += metres;
+            return;
+        }
+
+        var end = splitStarted;
+        var duration = (to - from).Ticks;
+        var remaining = metres;
+
+        for (var index = splits.Count - 1; index >= 0 && end > from; index--)
+        {
+            var split = splits[index];
+            var start = end - split.ActiveTime;
+            var overlap = (end < to ? end : to) - (start > from ? start : from);
+            if (overlap > TimeSpan.Zero)
+            {
+                var part = metres * overlap.Ticks / duration;
+                splits[index] = split with { MeasuredMetres = split.MeasuredMetres + part };
+                remaining -= part;
+            }
+
+            end = start;
+        }
+
+        if (to > splitStarted)
+        {
+            splitMetres += Math.Max(0, remaining);
+        }
     }
 
     private void AddTimedSplitDistance(double metres, TimeSpan from, TimeSpan to)

@@ -134,6 +134,32 @@ with tempfile.TemporaryDirectory() as temporary:
     assert reconstructed["terminalContext"] is None
 print("PASS explicit unknown legacy checkpoint without fabricated current facts")
 
+race = json.loads((root / "docs/export/sample-v1.json").read_text(encoding="utf-8"))
+race_run = race["run"]
+race_phase = {"Kind": 1, "Duration": None, "TargetRpe": None}
+race_run["template"] = {"TemplateId": "C2", "Source": "LOOP Core", "Category": "continuous",
+                        "TemplateRevision": 3, "ProtocolId": "C2.3", "ProtocolRevision": 1,
+                        "IntendedHeartRateZone": None}
+race_run["originalPlan"] = [race_phase]
+race_run["checkpoint"]["Plan"] = [race_phase]
+race_run["checkpoint"]["Snapshot"]["RemainingSeconds"] = None
+with tempfile.TemporaryDirectory() as temporary:
+    target = Path(temporary) / "manual-race.json"
+    validator.validate(race)
+    target.write_text(json.dumps(race), encoding="utf-8", newline="\n")
+    assert consumer.read_export(target)["resolvedPlan"] == [{"kind": "Work", "durationTicks": None, "targetRpe": None}]
+    for field, value in (("template", {"ProtocolId": "C2.1"}), ("originalPlan", [race_phase, race_phase])):
+        wrong = copy.deepcopy(race)
+        wrong["run"][field] = value
+        target.write_text(json.dumps(wrong), encoding="utf-8", newline="\n")
+        try:
+            consumer.read_export(target)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Consumer accepted unsupported manual Race phase")
+print("PASS manual Race preserves frozen identity, one phase and no countdown")
+
 route = json.loads((root / "docs/export/sample-current-v2.json").read_text(encoding="utf-8"))
 for mutation in ("boolean-version", "future", "different-run", "rejected-link"):
     bad = copy.deepcopy(route)
@@ -173,3 +199,20 @@ with tempfile.TemporaryDirectory() as temporary:
         else:
             raise AssertionError("Consumer accepted incompatible policy " + str(snapshot["Distance"]))
 print("PASS: v2 frozen split policy rejects unsupported bounds and incompatible stored intervals")
+
+checkpoint = copy.deepcopy(route["run"]["checkpoint"])
+snapshot = checkpoint["Snapshot"]
+snapshot["Distance"] = {"SplitPolicy": {"Version": 2, "Basis": "Intervals", "Interval": 0}}
+assert consumer.split_policy(snapshot) == snapshot["Distance"]["SplitPolicy"]
+
+try:
+    consumer.reconstruct_checkpoint(checkpoint)
+except ValueError as error:
+    assert "disagree with completed Work and Recovery" in str(error)
+else:
+    raise AssertionError("Consumer accepted distance splits under an interval policy")
+
+snapshot["Statistics"]["CompletedSplits"] = [copy.deepcopy(snapshot["Statistics"]["Main"])]
+intervals = consumer.reconstruct_checkpoint(checkpoint)["statistics"]["completedSplits"]
+assert len(intervals) == 1 and intervals[0]["activeTicks"] == 10 * consumer.TICKS
+print("PASS: v2 interval policy validates recorded split duration against the owning phase")

@@ -649,8 +649,24 @@ Require(laterStart.Session.Plan[0].Kind == RunPhase.Work && laterStart.Session.P
 Require(noWarmupCooldown.Session.Plan.All(static phase => phase.Kind is RunPhase.Work or RunPhase.Recovery),
     "Off omits actual warm-up/cool-down phases rather than inserting zero-duration phases.");
 Require(c2New.Session.Plan.Single() == new TimedPhase(RunPhase.Work, Minutes(20), 4)
-    && c2New.Template.TemplateRevision == 2 && c2New.Template.ResolvedWarmupCooldown is null,
-    "C2 uses the selected duration and revision2 RPE4 without inheriting global warm-up/cool-down.");
+    && c2New.Template.TemplateRevision == 3 && c2New.Template.ProtocolId == CoreTemplate.EasyProtocol
+    && c2New.Template.ResolvedWarmupCooldown is null && c2New.Template.IntendedHeartRateZone == 2,
+    "Legacy C2 selection starts as Easy with the selected duration and unchanged RPE4/Zone 2 dose.");
+
+var soloRace = CoreTemplate.Resolve(new(CoreTemplate.RaceProtocol), new(15, 15));
+soloRace.Session.Advance(Minutes(3));
+Require(soloRace.Session.Pause(), "A standalone Race can pause training time.");
+soloRace.Session.Advance(TimeSpan.FromSeconds(20));
+Require(soloRace.Session.Resume(), "A standalone Race can resume training time.");
+soloRace.Session.Advance(Minutes(2));
+Require(!soloRace.Session.IsFinished && soloRace.Session.Current is { EndsOnCommand: true }
+    && soloRace.Session.FinishManualPhase() && !soloRace.Session.FinishManualPhase()
+    && soloRace.Session.Completed.Single().ActiveTime == Minutes(5) && soloRace.Template.IntendedHeartRateZone is null,
+    "Race finishes only once on command, preserving active time separately from elapsed and with no Zone 2 target.");
+var longRace = CoreTemplate.Resolve(new(CoreTemplate.RaceProtocol), new());
+longRace.Session.Advance(Minutes(121));
+Require(!longRace.Session.IsFinished && longRace.Session.MainActiveTime == Minutes(121),
+    "Race has no Easy countdown or artificial duration cap.");
 
 // Arrange
 var invalidCoreRequests = CoreProtocols.All.SelectMany(static protocol => new[]
@@ -660,7 +676,10 @@ var invalidCoreRequests = CoreProtocols.All.SelectMany(static protocol => new[]
     new CoreStartRequest("C2", ContinuousMinutes: 121), new CoreStartRequest("custom"),
     new CoreStartRequest("C2", Repetitions: 5), new CoreStartRequest("C1.2", ContinuousMinutes: 45),
     new CoreStartRequest("C1.2", Targets: new(CoreTargetMode.Pace, 0)),
-    new CoreStartRequest("C1.2", Targets: new(CoreTargetMode.HeartRateZone, 6)) ]).ToArray();
+    new CoreStartRequest("C1.2", Targets: new(CoreTargetMode.HeartRateZone, 6)),
+    new CoreStartRequest(CoreTemplate.RaceProtocol, ContinuousMinutes: 45),
+    new CoreStartRequest(CoreTemplate.RaceProtocol, Targets: new(CoreTargetMode.HeartRateZone, 2)),
+    new CoreStartRequest("C2.2") ]).ToArray();
 
 // Act
 var coreRejected = invalidCoreRequests.Select(request =>
@@ -916,6 +935,8 @@ var clippedLive = clippingPace.Snapshot(TimeSpan.FromSeconds(12));
 FeedLiveFix(clippingDistance, clippingPace, Fix(14, 90));
 FeedLiveFix(clippingDistance, clippingPace, Fix(16, 90));
 var stationaryLive = clippingPace.Snapshot(TimeSpan.FromSeconds(16));
+var endOfDisplayGrace = clippingPace.Snapshot(TimeSpan.FromSeconds(17));
+var afterDisplayGrace = clippingPace.Snapshot(TimeSpan.FromSeconds(17) + TimeSpan.FromTicks(1));
 var expiredLive = clippingPace.Snapshot(TimeSpan.FromSeconds(30));
 
 // Assert
@@ -926,6 +947,16 @@ Require(Math.Abs(clippedLive.SecondsPerKilometre!.Value - (10000d / 70)) < .0000
 Require(clippingDistance.Observation.Valid && stationaryLive.SecondsPerKilometre is null
     && stationaryLive.Quality == "stale" && expiredLive.Quality == "stale",
     "Fresh stationary GPS coverage does not refresh old movement pace or invent a zero speed.");
+Require(stationaryLive.DisplaySecondsPerKilometre is { } displayed && displayed > 0
+    && endOfDisplayGrace.DisplaySecondsPerKilometre == displayed
+    && afterDisplayGrace.DisplaySecondsPerKilometre is null
+    && !System.Text.Json.JsonSerializer.Serialize(stationaryLive).Contains(nameof(LivePaceState.DisplaySecondsPerKilometre)),
+    "Only the screen retains a stable supported estimate for up to five seconds.");
+
+var lateDisplayPace = new RunLivePace(LivePacePolicy.Pilot);
+lateDisplayPace.Observe(new(TimeSpan.Zero, TimeSpan.FromSeconds(4), 12), TimeSpan.FromSeconds(8));
+Require(lateDisplayPace.Snapshot(TimeSpan.FromSeconds(8)).DisplaySecondsPerKilometre is null,
+    "An accepted movement edge that is already stale on receipt must not introduce a retained value.");
 
 // Arrange
 var longAnchorDistance = new RunDistance(DistancePolicy.Pilot, TimeSpan.Zero, RunPhase.Work);
@@ -946,7 +977,7 @@ Require(acceptedLongMetres > 3.999 && longAnchorLive.SecondsPerKilometre is null
     && Math.Abs(reacquiredLive.SecondsPerKilometre!.Value - 250) < .000001,
     "An ordinary long-anchor edge still counts distance but cannot fake recent pace; short trusted edges reacquire.");
 Require(pausedLive.SecondsPerKilometre is null && resumedLive.SecondsPerKilometre is null
-    && resumedLive.LastAcceptedAt is null,
+    && resumedLive.LastAcceptedAt is null && pausedLive.DisplaySecondsPerKilometre is null,
     "Pause clears live movement evidence rather than carrying running pace across relocation or resume.");
 Console.WriteLine("PASS: trusted-edge live pace weighting, acquisition, clipping, stale stationary data and long-anchor safeguards.");
 
@@ -974,7 +1005,7 @@ var acrossCooldown = liveRecovery.Snapshot(TimeSpan.FromSeconds(9));
 Require(Math.Abs(acrossRecovery.SecondsPerKilometre!.Value - 100) < .000001
     && acrossRecovery.SupportedTime == TimeSpan.FromSeconds(4),
     "Planned Recovery preserves the continuous accepted main chain and live pace.");
-Require(afterJump.SecondsPerKilometre is null && afterJump.LastAcceptedAt is null
+Require(afterJump.DisplaySecondsPerKilometre is null && afterJump.LastAcceptedAt is null
     && Math.Abs(afterQualityRecovery.SecondsPerKilometre!.Value - 250) < .000001
     && afterQualityRecovery.WindowFrom == TimeSpan.FromSeconds(6),
     "The original GPS jump rejection breaks live evidence, then new trusted edges reacquire without bridging the gap.");

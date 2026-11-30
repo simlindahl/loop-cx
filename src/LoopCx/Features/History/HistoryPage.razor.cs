@@ -115,6 +115,20 @@ public partial class HistoryPage
         return value is > 0 ? Time(TimeSpan.FromSeconds(value.Value)) : "Unavailable";
     }
 
+    private static string SplitPace(StoredSplit split)
+    {
+        return split.PartialGpsPaceSecondsPerKilometre is { } partial
+            ? $"{PaceValue(partial)} · Partial GPS ({Time(split.GpsKnown)} of {Time(split.Active)} measured)"
+            : PaceValue(split.Pace);
+    }
+
+    private static string MainPace(MeasuredStatistics? main)
+    {
+        return main?.PartialGpsPaceSecondsPerKilometre is { } partial
+            ? $"{Pace(partial)} · Partial GPS ({Time(main.KnownGpsActiveTime)} of {Time(main.ActiveTime)} measured)"
+            : Pace(main?.AveragePaceSecondsPerKilometre);
+    }
+
     private static string SplitCoverage(StoredSplit split)
     {
         return $"GPS {Time(split.GpsKnown)} known / {Time(split.GpsUnknown)} unknown. HR {Time(split.HrKnown)} known / {Time(split.HrUnknown)} unknown.";
@@ -494,7 +508,8 @@ public partial class HistoryPage
         : run.StartOffset is { } offset ? utc.ToOffset(TimeSpan.FromSeconds(offset)).ToString("d MMM yyyy · HH:mm zzz", CultureInfo.InvariantCulture)
         : utc.ToUniversalTime().ToString("d MMM yyyy · HH:mm 'UTC'", CultureInfo.InvariantCulture);
     private static string Dose(IReadOnlyList<TimedPhase>? plan) => plan is null ? "Unavailable"
-        : $"{plan.Count(phase => phase.Kind == RunPhase.Work)} work phases ({Time(TimeSpan.FromTicks(plan.Where(phase => phase.Kind == RunPhase.Work).Sum(phase => phase.Duration.Ticks)))}) · {plan.Count(phase => phase.Kind == RunPhase.Recovery)} recoveries ({Time(TimeSpan.FromTicks(plan.Where(phase => phase.Kind == RunPhase.Recovery).Sum(phase => phase.Duration.Ticks)))})";
+        : plan is [{ EndsOnCommand: true }] ? "Race · ends on Finish"
+        : $"{plan.Count(phase => phase.Kind == RunPhase.Work)} work phases ({Time(TimeSpan.FromTicks(plan.Where(phase => phase.Kind == RunPhase.Work).Sum(phase => phase.Duration.GetValueOrDefault().Ticks)))}) · {plan.Count(phase => phase.Kind == RunPhase.Recovery)} recoveries ({Time(TimeSpan.FromTicks(plan.Where(phase => phase.Kind == RunPhase.Recovery).Sum(phase => phase.Duration.GetValueOrDefault().Ticks)))})";
     private static string Coverage(MeasuredStatistics? scope) => scope is null ? "Measurement coverage unavailable."
         : $"Main GPS known {Time(scope.KnownGpsActiveTime)} / unknown {Time(scope.UnknownGpsActiveTime)}. HR known {Time(scope.KnownHeartRateActiveTime)} / unknown {Time(scope.UnknownHeartRateActiveTime)}.";
     private static string ZoneSummary(IReadOnlyList<HeartRateZone>? zones) => zones is null ? "Frozen heart-rate zones unavailable."
