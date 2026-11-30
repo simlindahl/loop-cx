@@ -68,6 +68,16 @@ Use the [approved focus study](../design/mockups/live-focus/index.html) for the 
 
 Acceptance: during Work with a pace target, pace and target appear below the clock; on transition to Recovery, the clock and Pause stay in place and the same area shows heart rate and the next phase. Opening Run details reveals the other metrics. In History, work and recovery are visibly distinct within each interval and partial GPS-supported pace is marked.
 
+### After-run layout
+
+Use the [approved after-run study](../design/mockups/after-run/index.html) for the Finish and saved-run hierarchy. A confirmed save shows one headline with compact supporting figures, `Saved on this device`, `View run` and `Done`. Easy leads with measured total distance and falls back to recorded active time when distance is unavailable. Intervals lead with active main-set time and can show the number of completed Work phases. Race and Ghost lead with their recorded race time. Missing measurements remain unavailable and partial GPS pace retains its coverage label. Ghost ranking and comparison use actual verified results and frozen opponents. An ended, unverified Ghost attempt must still state its ineligible status.
+
+While saving, show that the save is pending. A save failure uses the existing retry eligibility and clearly reports that the run is not confirmed saved. Suppress `View run`, `Done` and success feedback until the save is confirmed. `View run` opens the same stored identity and Back returns to Finish; `Done` dismisses Finish to Training. A stored overview opened from History returns to History with focus on its original row. Restore focus to the relevant opener when navigating back.
+
+The saved overview repeats the headline, exposes the existing save-route action for eligible Core sources, and offers a single `Run details` action. Run details opens its own view with available Intervals/Splits, Time in zones and Route drilldowns and closed Measurements, Workout plan and Export & sharing disclosures where applicable. Ghost retains its recorded race comparisons, records, route and existing export/share actions without inventing Core measurements or a workout plan. A drilldown returns to Run details, and Back from Run details returns to the same overview. Interrupted recordings retain the existing recovery flow. Keep the ordinary scroll, readable titles and controls at 200%, existing reduced-motion behavior and focus handling.
+
+Acceptance: finish and save an interval run, see main-set time and View run/Done, open its saved overview and find Intervals via Run details. Back returns to the same overview, then Finish. Finish an Easy run without GPS and see active time instead of a distance or pace claim. A failed final save offers only the existing safe recovery action. A saved Ghost shows race time and makes the existing comparison, route and sharing available from its details.
+
 <a id="basalt--beslutade-färger"></a>
 ### Basalt – approved colors
 
@@ -149,7 +159,7 @@ The approved [r4 History Route](../design/decision.md#history-details-r4-approva
 
 ### Stored Core History disclosures
 
-Apply approved study 04 to Workout plan and Recorded measurements and coverage on the existing stored Core overview. Keep the native disclosure summary, focus, hit area and reading order. Opening reveals the existing content with a 220 ms vertical expansion and fade on that content group. Native collapse hides the content immediately and cancels an active reveal. Refreshing the same open disclosure never starts a new effect. Reduced motion shows the expanded content immediately.
+Apply approved study 04 to Measurements, Workout plan and Export & sharing in Run details. Keep the native disclosure summary, focus, hit area and reading order. Opening reveals the content with a 220 ms vertical expansion and fade on that content group. Native collapse hides the content immediately and cancels an active reveal. Refreshing the same open disclosure never starts a new effect. Reduced motion shows the expanded content immediately.
 
 Verify each summary with touch and keyboard, including rapid toggles, retained focus, closed content unavailable to navigation, same-open refresh and 200% text. Other disclosures and stored data retain their existing behavior.
 

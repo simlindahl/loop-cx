@@ -1,6 +1,7 @@
 @implements IAsyncDisposable
 @inject Microsoft.JSInterop.IJSRuntime JS
 @using LoopCx.Features.ActiveRun
+@using LoopCx.Features.GhostRun.Ui
 @{
     RenderFragment<IReadOnlyList<StoredSplit>> intervalSplits = splits => @<div class="recorded-intervals">
         @foreach (var interval in splits.GroupBy(split => split.Repetition))
@@ -45,11 +46,15 @@
 <section @ref="historyContent" class="history-content" aria-labelledby="@(ghostOpen ? "ghost-heading" : "history-heading")" data-motion-owner="@layoutOwner" data-motion-destination="@MotionDestination" data-motion-ready="@(MotionReady ? "true" : "false")">
     @if (ghostOpen && detail is { } ghostSource)
     {
-        <LoopCx.Features.GhostRun.Ui.GhostRoutesPage @ref="ghostPage" SourceRunId="ghostSource.Summary.Id" OnBack="CloseGhostRoutes" OnStarted="OnTraining" />
+        <GhostRoutesPage @ref="ghostPage" SourceRunId="ghostSource.Summary.Id" OnBack="CloseGhostRoutes" OnStarted="OnTraining" />
+    }
+    else if (ghostOpen && ghostResult is { } ghostRouteSource)
+    {
+        <GhostRoutesPage @ref="ghostPage" InitialRoute="ghostRouteSource.Checkpoint.Route.Key" ReturnToRunDetails="true" OnBack="CloseGhostRoutes" OnStarted="OnTraining" />
     }
     else
     {
-    <button type="button" @onclick="GoBack">← @(sharingRun is not null ? "Back" : detailDestination is not null ? "Run details" : detail is null && partial is null && ghostResult is null ? "Training" : "History")</button>
+    <button type="button" @onclick="GoBack">← @BackLabel</button>
     <h2 id="history-heading" tabindex="-1" data-motion-group="@(HasMotionDestination ? "" : null)">@(sharingRun is not null ? "Your run, as data." : detailDestination is not null ? DetailTitle : partial is not null ? "Interrupted run" : ghostResult is not null ? "Ghost Run" : detail is null ? "History" : detail.Summary.Name)</h2>
     @if (error is not null) { <p role="alert">@error</p> }
     @if (busy) { <p role="status">@(savingRecordedPart ? "Saving recorded part…" : "Loading stored recording…")</p> }
@@ -78,17 +83,55 @@
     }
     else if (ghostResult is { } ghostStored)
     {
-        <LoopCx.Features.GhostRun.Ui.GhostResultView Stored="ghostStored" OnRoute="OnGhostRoute" />
-        @if (ghostStored.Status == "interrupted" && ghostStored.SavedLocally is null && !recoveryUnavailable)
+        @if (ghostStored.Status == "interrupted")
         {
-            <button id="recovery-save" type="button" class="primary" disabled="@busy" aria-busy="@busy" @onclick="SaveGhostRecordedPart">@(recoveryFailed ? "Retry save" : "Save recorded part")</button>
+            <GhostResultView Stored="ghostStored" OnRoute="OnGhostRoute" />
+            @if (ghostStored.SavedLocally is null && !recoveryUnavailable)
+            {
+                <button id="recovery-save" type="button" class="primary" disabled="@busy" aria-busy="@busy" @onclick="SaveGhostRecordedPart">@(recoveryFailed ? "Retry save" : "Save recorded part")</button>
+            }
+            @if (ghostStored.SavedLocally is not null)
+            {
+                <p role="status" data-motion-recorded-part="@savedPartFeedback">Partial recording saved locally. The actual stop time is unknown.</p>
+            }
+            @if (ghostStored.ExportStatus is "pending" or "action_required")
+            {
+                <button type="button" disabled="@busy" @onclick="RetryHealthConnect">Retry Health Connect export</button>
+            }
+            @if (GhostShareEligible)
+            {
+                <button id="history-share" type="button" @onclick="ShowShare">Share workout data</button>
+            }
         }
-        @if (ghostStored.Status == "interrupted" && ghostStored.SavedLocally is not null)
-        { <p role="status" data-motion-recorded-part="@savedPartFeedback">Partial recording saved locally. The actual stop time is unknown.</p> }
-        @if (ghostStored.ExportStatus is "pending" or "action_required")
-        { <button type="button" disabled="@busy" @onclick="RetryHealthConnect">Retry Health Connect export</button> }
-        @if (GhostShareEligible)
-        { <button id="history-share" type="button" @onclick="ShowShare">Share workout data</button> }
+        else if (detailDestination == "details")
+        {
+            <p>@ghostStored.Checkpoint.Route.Name</p>
+            <button id="history-ghost-route" class="history-row detail-row" type="button" @onclick="OpenGhostResultRoute"><span>View route</span><span class="history-chevron" aria-hidden="true">›</span></button>
+            <details data-history-disclosure>
+                <summary>Measurements</summary>
+                <div data-history-disclosure-content><GhostResultView Stored="ghostStored" ShowExport="false" /></div>
+            </details>
+            <details data-history-disclosure open="@showExportSharing">
+                <summary>Export &amp; sharing</summary>
+                <div data-history-disclosure-content>
+                    <p>@GhostResultView.ExportText(ghostStored)</p>
+                    @if (ghostStored.ExportStatus is "pending" or "action_required")
+                    {
+                        <button type="button" disabled="@busy" @onclick="RetryHealthConnect">Retry Health Connect export</button>
+                    }
+                    @if (GhostShareEligible)
+                    {
+                        <button id="history-share" type="button" @onclick="ShowShare">Share workout data</button>
+                    }
+                </div>
+            </details>
+        }
+        else
+        {
+            <p>@ghostStored.Checkpoint.Route.Name</p>
+            <GhostResultHeadline Race="ghostStored.Checkpoint.Snapshot" />
+            <button id="history-details" class="history-row detail-row" type="button" @onclick='() => ShowDetailDestination("details")'><span>Run details</span><span class="history-chevron" aria-hidden="true">›</span></button>
+        }
     }
     else if (detailDestination == "route" && (detail?.Summary ?? partial?.Summary) is { } routeRun)
     {
@@ -151,7 +194,7 @@
         <button id="history-share" type="button" @onclick="ShowShare">Share workout data</button>
         }
     }
-    else if (detail is { } stored && detailDestination is not null)
+    else if (detail is { } stored && detailDestination is "splits" or "zones")
     {
         @if (stored.Summary.Synthetic) { <p>Synthetic test recording · not a physical workout.</p> }
         @if (detailDestination == "splits")
@@ -240,67 +283,68 @@
             <p>Outside-zone time is known heart rate; unknown time is not assigned to a zone. The stored aggregate does not distinguish below Zone 1 from above maximum.</p>
         }
     }
-    else if (!busy && detail is { } run)
+    else if (detail is { } run)
     {
-        var totalDistance = Distance(run.Summary.Total);
-        var mainDistance = Distance(run.Main);
-        var averageHeartRate = Number(run.Main?.AverageHeartRate);
-        <p>@Started(run.Summary)</p>
-        <p class="big-result">
-            @if (totalDistance == "Unavailable")
-            {
-                <span class="big-result-status" role="img" aria-label="@totalDistance">Un&shy;avail&shy;able</span>
-                <small>Total distance</small>
-            }
-            else
-            {
-                @totalDistance<small>km total · accepted measurement</small>
-            }
-        </p>
         @if (run.Summary.Synthetic) { <p>Synthetic test recording · not a physical workout.</p> }
-        <dl>
-            <div><dt>Total active / elapsed</dt><dd>@Time(run.Summary.TotalActive) / @Time(run.TotalElapsed)</dd></div>
-            @if (run.Plan is [{ EndsOnCommand: true }])
-            {
-                <div><dt>Race time</dt><dd>@Time(run.MainElapsed)</dd></div>
-            }
-            else
-            {
-                <div><dt>Main active / elapsed</dt><dd>@Time(run.MainActive) / @Time(run.MainElapsed)</dd></div>
-            }
-            <div><dt>Main distance / pace</dt><dd>@(mainDistance == "Unavailable" ? mainDistance : mainDistance + " km") / @MainPace(run.Main)</dd></div>
-            <div><dt>Main average heart rate</dt><dd>@(averageHeartRate == "Unavailable" ? averageHeartRate : averageHeartRate + " bpm")</dd></div>
-            <div><dt>Health Connect</dt><dd>@run.Summary.ExportLabel</dd></div>
-        </dl>
-        <button id="history-splits" class="history-row detail-row" type="button" @onclick='() => ShowDetailDestination("splits")'><span>Splits &amp; phases<small>Frozen main-set splits and recorded phase times</small></span><span class="history-chevron" aria-hidden="true">›</span></button>
-        <button id="history-zones" class="history-row detail-row" type="button" @onclick='() => ShowDetailDestination("zones")'><span>Time in zones<small>Main set and whole run · frozen start boundaries</small></span><span class="history-chevron" aria-hidden="true">›</span></button>
-        <button id="history-route" class="history-row detail-row" type="button" @onclick='() => ShowDetailDestination("route")'><span>Route<small>Whole recording · warm-up through cool-down</small></span><span class="history-chevron" aria-hidden="true">›</span></button>
-        <details data-history-disclosure>
-            <summary>Workout plan</summary>
-            <dl data-history-disclosure-content>
-            <div><dt>Warm-up / cool-down</dt><dd>@Time(run.Warmup) / @Time(run.Cooldown)</dd></div>
-            <div><dt>Workout source</dt><dd>@run.Summary.Source</dd></div>
-            <div><dt>Planned main set</dt><dd>@Dose(run.Plan)</dd></div>
-            <div><dt>Optional target</dt><dd>@StoredRunProjection.TargetSummary(run.Targets, run.Plan is { Count: 1 } && run.Plan[0].Kind == LoopCx.Features.ActiveRun.RunPhase.Work)</dd></div>
-            </dl>
-        </details>
-        @if (run.Summary.ExportLabel is "Pending" or "Action required")
+        @if (detailDestination == "details")
         {
-            <p>Your run is saved locally. Export is not confirmed; review Health Connect write access in Settings if needed.</p>
-            <button type="button" disabled="@busy" @onclick="RetryHealthConnect">Retry export</button>
-            <button type="button" @onclick="() => OnHealthSettings.InvokeAsync(run.Summary.Id)">Review Health Connect access</button>
+            var mainDistance = Distance(run.Main);
+            var averageHeartRate = Number(run.Main?.AverageHeartRate);
+            <p>@run.Summary.Name</p>
+            <button id="history-splits" class="history-row detail-row" type="button" @onclick='() => ShowDetailDestination("splits")'><span>@(run.Measurements.SplitPolicy?.Basis == SplitBasis.Intervals ? "Intervals" : "Splits & phases")</span><span class="history-chevron" aria-hidden="true">›</span></button>
+            <button id="history-zones" class="history-row detail-row" type="button" @onclick='() => ShowDetailDestination("zones")'><span>Time in zones</span><span class="history-chevron" aria-hidden="true">›</span></button>
+            <button id="history-route" class="history-row detail-row" type="button" @onclick='() => ShowDetailDestination("route")'><span>Route</span><span class="history-chevron" aria-hidden="true">›</span></button>
+            <details data-history-disclosure>
+                <summary>Measurements</summary>
+                <div data-history-disclosure-content>
+                    <p>@Started(run.Summary)</p>
+                    <dl>
+                        <div><dt>Total active / elapsed</dt><dd>@Time(run.Summary.TotalActive) / @Time(run.TotalElapsed)</dd></div>
+                        <div><dt>Main active / elapsed</dt><dd>@Time(run.MainActive) / @Time(run.MainElapsed)</dd></div>
+                        <div><dt>Main distance / pace</dt><dd>@(mainDistance == "Unavailable" ? mainDistance : mainDistance + " km") / @MainPace(run.Main)</dd></div>
+                        <div><dt>Main average heart rate</dt><dd>@(averageHeartRate == "Unavailable" ? averageHeartRate : averageHeartRate + " bpm")</dd></div>
+                    </dl>
+                    <p>@Coverage(run.Main)</p>
+                    <p>@ZoneSummary(run.Zones)</p>
+                </div>
+            </details>
+            <details data-history-disclosure>
+                <summary>Workout plan</summary>
+                <dl data-history-disclosure-content>
+                    <div><dt>Warm-up / cool-down</dt><dd>@Time(run.Warmup) / @Time(run.Cooldown)</dd></div>
+                    <div><dt>Workout source</dt><dd>@run.Summary.Source</dd></div>
+                    <div><dt>Planned main set</dt><dd>@Dose(run.Plan)</dd></div>
+                    <div><dt>Optional target</dt><dd>@StoredRunProjection.TargetSummary(run.Targets, run.Plan is { Count: 1 } && run.Plan[0].Kind == RunPhase.Work)</dd></div>
+                </dl>
+            </details>
+            <details data-history-disclosure open="@showExportSharing">
+                <summary>Export &amp; sharing</summary>
+                <div data-history-disclosure-content>
+                    <dl><div><dt>Health Connect</dt><dd>@run.Summary.ExportLabel</dd></div></dl>
+                    @if (run.Summary.ExportLabel is "Pending" or "Action required")
+                    {
+                        <p>Your run is saved locally. Export is not confirmed; review Health Connect write access in Settings if needed.</p>
+                        <button type="button" disabled="@busy" @onclick="RetryHealthConnect">Retry export</button>
+                        <button id="history-health-settings" type="button" @onclick="() => OnHealthSettings.InvokeAsync(run.Summary.Id)">Review Health Connect access</button>
+                    }
+                    @if (run.Summary.ExportLabel == "Exported")
+                    { <p>Written to Health Connect. This does not confirm WHOOP import.</p> }
+                    <button id="history-share" type="button" @onclick="ShowShare">Share workout data</button>
+                </div>
+            </details>
         }
-        @if (run.Summary.ExportLabel == "Exported")
-        { <p>Written to Health Connect. This does not confirm WHOOP import.</p> }
-        <details data-history-disclosure>
-            <summary>Recorded measurements and coverage</summary>
-            <div data-history-disclosure-content>
-                <p>@Coverage(run.Main)</p>
-                <p>@ZoneSummary(run.Zones)</p>
-            </div>
-        </details>
-        @if (run.IsContinuousGhostSource) { <button id="history-ghost" type="button" @onclick="OpenGhostRoutes">Save route to Ghost Run</button> }
-        <button id="history-share" type="button" class="primary" @onclick="ShowShare">Share workout data</button>
+        else
+        {
+            var interval = run.Plan?.Count(phase => phase.Kind == RunPhase.Work) > 1;
+            var race = run.Plan is [{ EndsOnCommand: true }];
+            <CoreResultHeadline Total="run.Summary.Total" Main="run.Main" TotalActive="run.Summary.TotalActive" MainActive="run.MainActive"
+                IsIntervals="interval" CompletedWork="@CompletedWork(run)" IsRace="race" RaceTime="run.MainElapsed" />
+            @if (run.IsContinuousGhostSource)
+            {
+                <button id="history-ghost" class="history-row detail-row" type="button" @onclick="OpenGhostRoutes"><span>Save route to Ghost Run</span><span class="history-chevron" aria-hidden="true">›</span></button>
+            }
+            <button id="history-details" class="history-row detail-row" type="button" @onclick='() => ShowDetailDestination("details")'><span>Run details</span><span class="history-chevron" aria-hidden="true">›</span></button>
+        }
     }
     else if (!busy)
     {

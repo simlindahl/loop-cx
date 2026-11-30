@@ -8,7 +8,6 @@ public partial class GhostLivePage
     [Parameter, EditorRequired] public RunSnapshot State { get; set; } = null!;
     [Parameter] public bool Visible { get; set; } = true;
     [Parameter] public EventCallback OnCatalogue { get; set; }
-    [Parameter] public EventCallback<RouteKey> OnRoute { get; set; }
     [Parameter] public EventCallback<Guid> OnViewRun { get; set; }
     [Parameter] public EventCallback OnTraining { get; set; }
     [Parameter] public EventCallback<Guid> OnEndRequest { get; set; }
@@ -17,7 +16,8 @@ public partial class GhostLivePage
     private Guid? resultOwner;
     private bool attempted, reading, disposed;
     private long generation;
-    private string Heading => State.Phase == "Finished" ? State.Ghost!.Clock.State == GhostClockState.Finished ? "Race finished" : "Attempt ended"
+    private string Heading => State.Phase == "Finished" ? State.Storage?.Error is not null ? "Couldn’t save run"
+        : State.Ghost!.Clock.State == GhostClockState.Finished ? "Run complete" : "Attempt ended"
         : State.Paused ? State.Ghost!.PauseReason == PauseReason.Automatic ? "Training autopaused" : "Training paused"
         : State.Ghost!.Match.Problem == RouteMatchProblem.OffRoute ? "Return to the route"
         : State.Ghost.Match.Metres is null ? "GPS uncertain" : "Ghost Run";

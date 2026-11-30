@@ -49,6 +49,12 @@ h3 {
     margin-top: 12px;
 }
 
+.finish-actions {
+    display: grid;
+    gap: 6px;
+    margin-top: 16px;
+}
+
 .workout {
     margin-block-end: 16px;
     background: var(--cx-surface);

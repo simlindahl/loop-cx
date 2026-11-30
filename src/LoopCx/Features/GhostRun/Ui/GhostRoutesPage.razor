@@ -2,7 +2,7 @@
 @implements IAsyncDisposable
 @inject Microsoft.JSInterop.IJSRuntime JS
 <section aria-labelledby="ghost-heading">
-    <button type="button" disabled="@saving" @onclick="GoBack">← @(ready ? "Route details" : selected is not null ? "Ghost Run" : SourceRunId is not null && !catalogue ? "Run details" : "Training")</button>
+    <button type="button" disabled="@saving" @onclick="GoBack">← @(ready ? "Route details" : ReturnToRunDetails ? "Run details" : selected is not null ? "Ghost Run" : SourceRunId is not null && !catalogue ? "Run details" : "Training")</button>
     <p>Ghost Run · @(capture is not null && selected is null ? "Route capture" : "Route race")</p>
     <h2 id="ghost-heading" tabindex="-1">@(ready ? ReadyTitle : selected?.Route.Name ?? (catalogue ? "Ghost Run" : "Save route to Ghost Run"))</h2>
     @if (error is not null) { <p role="alert">@error</p> }

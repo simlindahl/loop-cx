@@ -1,0 +1,15 @@
+.result-figure {
+    display: grid;
+    gap: 4px;
+    margin-block: 20px;
+}
+
+.result-figure strong {
+    font-size: 2.75rem;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+}
+
+.result-figure small {
+    color: var(--cx-muted);
+}

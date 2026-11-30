@@ -12,6 +12,7 @@ public partial class GhostRoutesPage
 {
     [Parameter] public Guid? SourceRunId { get; set; }
     [Parameter] public RouteKey? InitialRoute { get; set; }
+    [Parameter] public bool ReturnToRunDetails { get; set; }
     [Parameter] public EventCallback OnBack { get; set; }
     [Parameter] public EventCallback OnStarted { get; set; }
     private CancellationTokenSource? acquiring;
@@ -174,7 +175,7 @@ public partial class GhostRoutesPage
             focusPending = true;
             return;
         }
-        if (selected is not null) { var key = selected.Route.Key; await LoadCatalogue(); focusTarget = RouteButton(key); }
+        if (selected is not null && !ReturnToRunDetails) { var key = selected.Route.Key; await LoadCatalogue(); focusTarget = RouteButton(key); }
         else { request++; await OnBack.InvokeAsync(); }
     }
 

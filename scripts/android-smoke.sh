@@ -180,7 +180,7 @@ adb shell cat /sdcard/loop-window.xml | grep -F 'Warm-up'
 command complete
 for attempt in {1..30}; do
     dump_window saved
-    if adb shell cat /sdcard/loop-window.xml | grep -F 'Run saved locally.'; then break; fi
+    if adb shell cat /sdcard/loop-window.xml | grep -F 'Saved on this device'; then break; fi
     sleep 1
 done
 adb shell cat /sdcard/loop-window.xml > /tmp/loop-saved.xml
@@ -188,9 +188,9 @@ read -r back_x back_y < <(python3 - <<'PY'
 import re
 import xml.etree.ElementTree as ET
 root = ET.parse('/tmp/loop-saved.xml').getroot()
-assert any(node.get('text') == 'Run saved locally.' for node in root.iter('node')), 'A completed transaction must show Saved'
+assert any(node.get('text') == 'Saved on this device' for node in root.iter('node')), 'A completed transaction must show Saved'
 buttons = [node for node in root.iter('node') if node.get('package') == 'se.loopcx.running'
-           and node.get('text') == 'Back to training' and node.get('class') == 'android.widget.Button'
+           and node.get('text') == 'Done' and node.get('class') == 'android.widget.Button'
            and node.get('enabled') == 'true' and node.get('clickable') == 'true']
 assert len(buttons) == 1, 'Use the real enabled Saved Back button'
 match = re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', buttons[0].get('bounds', ''))

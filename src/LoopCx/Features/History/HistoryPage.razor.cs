@@ -14,15 +14,29 @@ public partial class HistoryPage
     [Parameter] public EventCallback<LoopCx.Features.GhostRun.RouteKey> OnGhostRoute { get; set; }
     [Parameter] public EventCallback<Guid> OnHealthSettings { get; set; }
     [Parameter] public Guid? InitialRun { get; set; }
-    private static bool IsMotionDetail(string? destination) => destination is "splits" or "zones";
+    [Parameter] public bool InitialDetails { get; set; }
+    [Parameter] public bool ReturnToFinish { get; set; }
+    [Parameter] public EventCallback OnBackToFinish { get; set; }
+    private static bool IsMotionDetail(string? destination) => destination is "details" or "splits" or "zones";
     private bool HasMotionDestination => !ghostOpen
-        && (sharingRun is not null || detailDestination is null or "route" || detail is not null && IsMotionDetail(detailDestination));
+        && (sharingRun is not null || detailDestination is null or "route"
+            || (detail is not null || ghostResult is not null) && IsMotionDetail(detailDestination));
     private bool HasMotionContent => HasMotionDestination && detailDestination != "route" && !routeReturnHeadingOnly;
     private bool MotionReady => !busy && (detailDestination != "route" || routeMotionReady);
     private Guid? InterruptedId => partial?.Summary.Id ?? (ghostResult is { Status: "interrupted" } ghost ? ghost.Id : null);
+    private Guid? SelectedRunId => ghostResult?.Id ?? detail?.Summary.Id;
+    private bool FinishOrigin => ReturnToFinish && InitialRun is { } id && (SelectedRunId is null || SelectedRunId == id);
     private string MotionDestination => ghostOpen ? "route" : sharingRun is { } shared ? $"share:{shared}"
-        : detailDestination is { } destination ? $"detail:{detail?.Summary.Id ?? partial?.Summary.Id}:{destination}"
-        : (InterruptedId ?? openingInterruptedGhost) is { } interrupted ? $"interrupted:{interrupted}" : (ghostResult?.Id ?? detail?.Summary.Id) is { } selected ? $"run:{selected}" : "list";
+        : detailDestination is { } destination ? $"detail:{SelectedRunId ?? partial?.Summary.Id}:{destination}"
+        : (InterruptedId ?? openingInterruptedGhost) is { } interrupted ? $"interrupted:{interrupted}" : SelectedRunId is { } selected ? $"run:{selected}" : "list";
+
+    private string BackLabel => sharingRun is not null ? "Back" : detailDestination switch
+    {
+        "details" => "Back to run",
+        not null => "Run details",
+        _ when FinishOrigin => "Back to finish",
+        _ => SelectedRunId is not null || partial is not null ? "History" : "Training"
+    };
     private string? lastMotionDestination;
     private long motionVisit;
     private Guid? openingInterruptedGhost;
@@ -46,8 +60,17 @@ public partial class HistoryPage
     private Task CloseGhostRoutes()
     {
         ghostOpen = false;
-        focusPending = "history-ghost";
+        focusPending = ghostResult is { Status: not "interrupted" } ? "history-ghost-route" : "history-ghost";
         return Task.CompletedTask;
+    }
+
+    private void OpenGhostResultRoute()
+    {
+        if (busy || ghostResult is not { Status: not "interrupted" } || detailDestination != "details") return;
+
+        routeReturnHeadingOnly = false;
+        ghostOpen = true;
+        focusPending = null;
     }
 
     private readonly List<StoredRunSummary> runs = [];
@@ -56,6 +79,7 @@ public partial class HistoryPage
     private HistoryRouteView? routeView;
     private bool routeMotionReady;
     private bool routeReturnHeadingOnly;
+    private bool showExportSharing;
 
     private void RouteReady(Guid run, long visit)
     {
@@ -64,6 +88,8 @@ public partial class HistoryPage
     }
     private string DetailTitle => detailDestination switch
     {
+        "details" => "Run details",
+        "splits" when detail?.Measurements.SplitPolicy?.Basis == SplitBasis.Intervals => "Intervals",
         "splits" => "Splits & phases",
         "route" => "Recorded route",
         _ => "Time in zones"
@@ -71,12 +97,14 @@ public partial class HistoryPage
 
     private void ShowDetailDestination(string destination)
     {
-        if (busy || (destination == "route"
-            ? detail is null && partial?.SavedLocally is null
-            : detail is null || destination is not ("splits" or "zones")))
+        var available = destination switch
         {
-            return;
-        }
+            "details" => detail is not null || ghostResult is { Status: not "interrupted" },
+            "route" => detail is not null || partial?.SavedLocally is not null,
+            "splits" or "zones" => detail is not null,
+            _ => false
+        };
+        if (busy || !available) return;
 
         if (detailDestination != destination)
         {
@@ -84,6 +112,7 @@ public partial class HistoryPage
             _ = LeaveMotionDestination();
             routeMotionReady = false;
             routeReturnHeadingOnly = false;
+            if (destination == "details") showExportSharing = false;
         }
         detailDestination = destination;
         focusPending = "history-heading";
@@ -160,7 +189,16 @@ public partial class HistoryPage
     {
         HealthConnectSettings.Changed += RefreshHealthConnect;
         await ShowList();
-        if (InitialRun is { } id && !disposed) await Open(id);
+        if (InitialRun is { } id && !disposed)
+        {
+            await Open(id);
+            if (InitialDetails && !disposed)
+            {
+                ShowDetailDestination("details");
+                showExportSharing = true;
+                if (detail?.Summary.ExportLabel is "Pending" or "Action required") focusPending = "history-health-settings";
+            }
+        }
     }
     private void RefreshHealthConnect() => _ = InvokeAsync(async () =>
     {
@@ -197,6 +235,7 @@ public partial class HistoryPage
             detail = null;
             detailDestination = null;
             routeReturnHeadingOnly = false;
+            showExportSharing = false;
             ghostOpen = false;
             partial = null;
             sharingRun = null;
@@ -379,6 +418,7 @@ public partial class HistoryPage
         routeReturnHeadingOnly = false;
         sharingGhost = ghostResult is not null;
         sharingRun = selected;
+        if (detailDestination == "details") showExportSharing = true;
         shareMessage = null;
         error = null;
         focusPending = "history-heading";
@@ -441,7 +481,7 @@ public partial class HistoryPage
             return;
         }
 
-        if (detailDestination is { } destination)
+        if (sharingRun is null && detailDestination is { } destination)
         {
             if (destination == "route")
             {
@@ -459,7 +499,7 @@ public partial class HistoryPage
                 motionVisit++;
                 _ = LeaveMotionDestination();
             }
-            detailDestination = null;
+            detailDestination = destination == "details" || partial is not null ? null : "details";
             focusPending = "history-" + destination;
             await InvokeAsync(StateHasChanged);
             return;
@@ -483,6 +523,13 @@ public partial class HistoryPage
             await ShowList(interrupted);
             return;
         }
+        if (FinishOrigin)
+        {
+            var exit = LeaveMotionDestination();
+            await OnBackToFinish.InvokeAsync();
+            await exit;
+            return;
+        }
         if (ghostResult is not null) { var ghostId = ghostResult.Id; await ShowList(); focusPending = $"history-{ghostId}"; return; }
         var selectedId = detail?.Summary.Id;
         if (selectedId is { } id)
@@ -501,6 +548,14 @@ public partial class HistoryPage
         or global::Android.Database.Sqlite.SQLiteException or KeyNotFoundException or InvalidOperationException or OverflowException or ArgumentException;
     private static string Time(TimeSpan? value) => value is null ? "Unavailable" : $"{(long)value.Value.TotalMinutes}:{value.Value.Seconds:00}";
     private static string Number(double? value) => value?.ToString("0", CultureInfo.InvariantCulture) ?? "Unavailable";
+    private static int? CompletedWork(StoredRunDetail run)
+    {
+        if (run.Plan is not { } plan || run.Measurements.Phases is not { } phases) return null;
+
+        return phases.Count(phase => phase.Kind == RunPhase.Work && phase.Number <= plan.Count
+            && phase.Active == plan[phase.Number - 1].Duration);
+    }
+
     private static string Distance(MeasuredStatistics? value) => value is null || value.KnownGpsActiveTime == TimeSpan.Zero && value.MeasuredMetres == 0
         ? "Unavailable" : (value.MeasuredMetres / 1000).ToString("0.00", CultureInfo.InvariantCulture);
     private static string Pace(double? value) => value is > 0 && double.IsFinite(value.Value) ? Time(TimeSpan.FromSeconds(value.Value)) + "/km" : "Unavailable";
