@@ -482,8 +482,9 @@ public sealed partial class RunService : Service, ILocationListener
             terminalSaveCaptured = session.IsFinished;
         }
         saveBuffer.Save(journal.Commit, explicitRetry);
-        Snapshot = CreateSnapshot() with { Storage = saveBuffer.Status };
-        PublishAudio(Snapshot);
+        var publishedSnapshot = CreateSnapshot() with { Storage = saveBuffer.Status };
+        Snapshot = publishedSnapshot;
+        PublishAudio(publishedSnapshot);
         ((NotificationManager)GetSystemService(NotificationService)!).Notify(NotificationId, BuildNotification());
 #if DEBUG
         if (session.IsFinished && OperatingSystem.IsAndroidVersionAtLeast(33)) nativeProbe?.Stop();
@@ -491,7 +492,7 @@ public sealed partial class RunService : Service, ILocationListener
         finishLogged |= session.IsFinished && saveBuffer.Status.State == "saved";
         Changed?.Invoke();
 #if DEBUG
-        global::Android.Util.Log.Info("LoopRun", System.Text.Json.JsonSerializer.Serialize(Snapshot));
+        LogSmokeSnapshot(publishedSnapshot);
 #endif
         if (session.IsFinished && saveBuffer.Status.State == "saved")
         {
@@ -499,6 +500,29 @@ public sealed partial class RunService : Service, ILocationListener
             StopSelf();
         }
     }
+
+#if DEBUG
+    private static void LogSmokeSnapshot(RunSnapshot state)
+    {
+        // Keep the smoke-test payload within one logcat entry even when a run has many splits.
+        var snapshot = new
+        {
+            state.Id,
+            state.Phase,
+            state.Paused,
+            state.ActiveSeconds,
+            state.RemainingSeconds,
+            state.Locations,
+            state.TemplateId,
+            FrozenTemplate = state.FrozenTemplate is { } template ? new { template.ProtocolId } : null,
+            Statistics = state.Statistics is { } statistics
+                ? new { statistics.Version, statistics.ObservedElapsed, statistics.HasSyntheticTime, statistics.Total, statistics.Main }
+                : null
+        };
+
+        _ = Android.Util.Log.Info("LoopRun", System.Text.Json.JsonSerializer.Serialize(snapshot));
+    }
+#endif
 
     private DeviationObservation DeviationInput()
     {
