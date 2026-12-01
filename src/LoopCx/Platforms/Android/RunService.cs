@@ -17,6 +17,7 @@ public sealed record RunSnapshot(Guid Id, string Phase, bool Paused, long Active
     [System.Text.Json.Serialization.JsonIgnore] public string ActivityKind { get; init; } = "core";
     [System.Text.Json.Serialization.JsonIgnore] public GhostRaceSnapshot? Ghost { get; init; }
     [System.Text.Json.Serialization.JsonIgnore] public GhostRoute? GhostRoute { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore] public (TimeSpan Active, TimeSpan Duration)? PhaseProgress { get; init; }
 }
 
 [Property("android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE", Value = "User-started ongoing timed workout phases and visible controls while screen is locked, when GPS is unavailable or declined.")]
@@ -587,7 +588,10 @@ public sealed partial class RunService : Service, ILocationListener
             motion?.Snapshot(session.PauseReason), measuredStatistics, template,
             session.Current?.TargetRpe, session.Completed.Count(static phase => phase.Plan.Kind == RunPhase.Work)
                 + (session.Current?.Kind == RunPhase.Work ? 1 : 0), session.Plan.Count(static phase => phase.Kind == RunPhase.Work),
-            heartRate?.Snapshot(TimeSpan.FromTicks(SystemClock.ElapsedRealtimeNanos() / 100)), LivePaceSnapshot());
+            heartRate?.Snapshot(TimeSpan.FromTicks(SystemClock.ElapsedRealtimeNanos() / 100)), LivePaceSnapshot())
+        {
+            PhaseProgress = session.PhaseProgress
+        };
     }
 
     private LivePaceState LivePaceSnapshot()

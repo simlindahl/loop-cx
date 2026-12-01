@@ -55,6 +55,37 @@ h3 {
     margin-top: 16px;
 }
 
+.phase-progress {
+    display: block;
+    width: 100%;
+    height: .45rem;
+    margin-block: .75rem 1rem;
+    border: 0;
+    border-radius: 1rem;
+    background: var(--cx-line);
+    accent-color: var(--cx-text);
+}
+
+.phase-progress::-webkit-progress-bar {
+    border-radius: inherit;
+    background: var(--cx-line);
+}
+
+.phase-progress::-webkit-progress-value {
+    border-radius: inherit;
+    background: var(--cx-text);
+}
+
+.phase-progress::-moz-progress-bar {
+    border-radius: inherit;
+    background: var(--cx-text);
+}
+
+.held-pace {
+    display: block;
+    color: var(--cx-muted);
+}
+
 .workout {
     margin-block-end: 16px;
     background: var(--cx-surface);

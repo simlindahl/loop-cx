@@ -78,6 +78,16 @@ The saved overview repeats the headline, exposes the existing save-route action 
 
 Acceptance: finish and save an interval run, see main-set time and View run/Done, open its saved overview and find Intervals via Run details. Back returns to the same overview, then Finish. Finish an Easy run without GPS and see active time instead of a distance or pace claim. A failed final save offers only the existing safe recovery action. A saved Ghost shows race time and makes the existing comparison, route and sharing available from its details.
 
+### Workout visualizations
+
+Use the [approved visualization study](../design/mockups/workout-visualizations/index.html). The Core live countdown stays primary. Immediately below it, a native determinate progress track shows the current timed phase's actual active time against its effective duration. It stays fixed on pause, reflects an approved extension or automatic pause correction, and starts again from the next phase's actual active time. An open-ended Race has no denominator and shows no progress track. The track is display-only, follows service state and requires no animation timer or persisted field. Within the existing brief live pace grace, identify the displayed value as `Last reading`.
+
+A saved interval overview shows pace by actual recorded interval on a common labelled min/km axis. Work and Recovery use distinct shapes. A hollow marker identifies partial GPS pace, and a missing pace produces no marker. No Recovery row or warning is added when the resolved workout ends after Work. `Pace values` makes exact values, units, coverage and missing data available in reading order without relying on the plot, and Run details still opens the existing detailed intervals.
+
+Run details → Time in zones retains the stored Main and Whole scopes. For each scope with consistent recorded active, known and unknown times and classified buckets, show a quiet segmented track using those same seconds, with a separate unclassified segment when known heart rate falls outside frozen zones. Hatch the no-heart-rate segment. If recorded coverage is consistently all unknown, a fully hatched track can be shown without zone boundaries. For legacy, incompatible or inconsistent zone evidence, retain the available exact textual measurements and suppress the unsupported distribution. The tabular values remain accessible at large text and the decorative tracks do not require color to identify missing data.
+
+Acceptance: a 3:00 Work phase with 1:18 active shows 78 of 180 seconds and stays there during pause; a timed extension changes the effective duration and a real correction can reduce the elapsed numerator. Race has no progress track. A recorded interval with 5:56/km from partial GPS has a hollow marker and the textual measured time, while a Recovery without pace has no plotted marker. A stored 100-second zone scope with 75 seconds classified, 5 unclassified and 20 unknown partitions the track accordingly, retaining exact recorded times below it.
+
 <a id="basalt--beslutade-färger"></a>
 ### Basalt – approved colors
 
@@ -140,7 +150,7 @@ The bounded Core slice applies press feedback to existing buttons through a visu
 
 Result feedback is a short outline on the existing updated region only after successful preferences persistence. It is not a toast, save queue or fabricated history/export result. Entrance choreography uses at most three existing groups with 24-ms stagger; dose/timer/sensor values never count up or receive an individual number animation. The C1 card keeps the short `C1 · Intervals` header with protocol detail in its dose section, reorder icons remain visually secondary with unchanged hit areas, and the C2 slider uses the approved accent.
 
-All studies 01–07 remain required on their real surfaces. This slice provides only local Training/Manage navigation, not the future full Training/History/Settings destination system. Determinate progress (05) still requires a real approved progress surface with an honest numerator/denominator; no progress bar is added to demonstrate it. Other history/export/reader/Ghost applications retain their feature dependencies and holds. Native reduced-motion, focus, 200% text and touch verification is required; source code and browser checks do not establish TalkBack, frame pacing, outdoor or battery acceptance.
+All studies 01–07 remain required on their real surfaces. The original slice provided only local Training/Manage navigation. The [approved timed phase surface](#workout-visualizations) defines the honest numerator and denominator for determinate progress (05). Other history/export/reader/Ghost applications retain their feature dependencies and holds. Native reduced-motion, focus, 200% text and touch verification is required; source code and browser checks do not establish TalkBack, frame pacing, outdoor or battery acceptance.
 
 ### History navigation and entrance boundary
 

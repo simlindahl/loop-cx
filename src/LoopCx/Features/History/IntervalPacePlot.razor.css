@@ -1,0 +1,82 @@
+.interval-plot {
+    margin: 0 0 16px;
+    padding-block-start: 12px;
+    border-block-start: 1px solid var(--cx-line);
+    container-type: inline-size;
+}
+
+figcaption {
+    margin-block-end: 8px;
+    font-weight: 600;
+}
+
+figcaption small,
+.interval-plot p,
+.plot-row,
+.plot-scale {
+    color: var(--cx-muted);
+}
+
+.plot-row {
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr);
+    align-items: center;
+    margin-block: 4px;
+    font-variant-numeric: tabular-nums;
+}
+
+.plot-track {
+    position: relative;
+    height: 1.15em;
+    margin-inline: .5em;
+    border-inline-end: 1px solid var(--cx-line);
+    background: linear-gradient(to right, var(--cx-line) 1px, transparent 1px)
+        left center / var(--grid-spacing) 100%;
+}
+
+.marker {
+    position: absolute;
+    inset-inline-start: var(--position);
+    box-sizing: border-box;
+    width: .68em;
+    height: .68em;
+    background: var(--cx-text);
+    transform: translate(-50%, -50%);
+}
+
+.marker.work {
+    top: 37%;
+    border-radius: 50%;
+}
+
+.marker.recovery {
+    top: 66%;
+    width: .55em;
+    height: .55em;
+    background: var(--cx-muted);
+    transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.marker.partial {
+    border: 2px solid var(--cx-text);
+    background: var(--cx-surface);
+}
+
+.plot-scale,
+.plot-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .3em .65em;
+}
+
+.plot-scale {
+    justify-content: space-between;
+    padding-inline-start: 2rem;
+    font-size: .84em;
+}
+
+@container (max-width: 20rem) {
+    .plot-scale span:not(:first-child):not(:last-child) {
+        display: none;
+    }
+}

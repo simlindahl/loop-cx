@@ -58,6 +58,22 @@ session.SkipPreparation();
 Require(session.IsFinished, "Cooldown can be skipped.");
 Require(session.Completed[^1].ActiveTime == Minutes(0.5), "Preserve actual cooldown.");
 
+var progressSession = Example();
+progressSession.Advance(Minutes(1));
+Require(progressSession.PhaseProgress == (Minutes(1), Minutes(3)), "Progress starts with the active phase's elapsed and planned time.");
+progressSession.Pause();
+progressSession.Advance(Minutes(1));
+Require(progressSession.PhaseProgress == (Minutes(1), Minutes(3)), "Pause freezes phase progress.");
+progressSession.Extend();
+Require(progressSession.PhaseProgress == (Minutes(1), Minutes(4)), "Extending a paused preparation phase changes only the denominator.");
+progressSession.Resume();
+progressSession.SkipPreparation();
+Require(progressSession.PhaseProgress == (TimeSpan.Zero, Minutes(3)), "Work starts from zero.");
+progressSession.Advance(Minutes(3.5));
+Require(progressSession.PhaseProgress == (Minutes(.5), Minutes(2)), "Recovery uses its own duration and active time.");
+Require(session.PhaseProgress is null, "A finished workout has no phase progress.");
+Console.WriteLine("PASS: live phase progress follows effective duration, active time and phase transitions.");
+
 var single = TimedSession.Intervals(1, Minutes(3), Minutes(2), 7, 2, TimeSpan.Zero, TimeSpan.Zero);
 single.Advance(Minutes(100));
 Require(single.Completed.Count == 1 && single.MainActiveTime == Minutes(3), "One repetition has no recovery.");
@@ -323,6 +339,7 @@ var manualResumed = extendedRun.Resume();
 // Assert
 Require(extended && extendedPaused && extendedRun.Plan[0].Duration == initialDose + Minutes(1)
     && extendedRun.Remaining == Minutes(9), "Retrospective exclusion never restores away the real extension.");
+Require(extendedRun.PhaseProgress == (TimeSpan.Zero, Minutes(9)), "Phase progress follows the exact retrospective correction.");
 Require(promotedManual && automaticResumeRejected && manualResumed,
     "Explicit Pause promotes automatic pause to manual; only manual Resume releases it.");
 
@@ -659,6 +676,7 @@ Require(soloRace.Session.Pause(), "A standalone Race can pause training time.");
 soloRace.Session.Advance(TimeSpan.FromSeconds(20));
 Require(soloRace.Session.Resume(), "A standalone Race can resume training time.");
 soloRace.Session.Advance(Minutes(2));
+Require(soloRace.Session.PhaseProgress is null, "A manual-finish Race has no determinate progress.");
 Require(!soloRace.Session.IsFinished && soloRace.Session.Current is { EndsOnCommand: true }
     && soloRace.Session.FinishManualPhase() && !soloRace.Session.FinishManualPhase()
     && soloRace.Session.Completed.Single().ActiveTime == Minutes(5) && soloRace.Template.IntendedHeartRateZone is null,

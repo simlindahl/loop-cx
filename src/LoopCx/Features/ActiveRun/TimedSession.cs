@@ -38,6 +38,8 @@ public sealed class TimedSession
     public TimeSpan TotalActiveTime { get; private set; }
     public TimeSpan MainActiveTime { get; private set; }
     public TimeSpan Remaining => Current?.Duration is { } duration ? duration - PhaseActiveTime : TimeSpan.Zero;
+    public (TimeSpan Active, TimeSpan Duration)? PhaseProgress =>
+        Current?.Duration is { } duration ? (PhaseActiveTime, duration) : null;
 
     // The caller supplies elapsed monotonic time, allowing deterministic simulation.
     public void Advance(TimeSpan elapsed, Action<RunPhase?, TimeSpan>? phaseChanged = null)
