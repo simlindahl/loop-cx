@@ -234,3 +234,7 @@ The [owning UX specification](../knowledge/ux-design.md#core-layout-r2) defines 
 ## Focused live-run and History layout
 
 Simon approved the [focus study](mockups/live-focus/index.html) for local implementation on 30 November 2026. The reviewed standalone HTML has SHA-256 `66caabdcc2448a6fabc1caf0c11c0041a7f8ac59c46b87c9f982248d46659c81`. The repository copy removes one trailing space in the embedded font licence (SHA-256 `8b563def6ce584c8d151cba290d2c93745d69668bb3f7e41bd1e969dca0cf032`). It uses synthetic data; the approval is for layout and hierarchy. Native verification remains separate. [UX](../knowledge/ux-design.md#focused-run-layout) owns runtime presentation.
+
+## After-run layout approval
+
+Simon approved local implementation of the [after-run study](mockups/after-run/index.html) on 30 November 2026. The reviewed standalone HTML SHA-256 is `a5ea8eff945b29b81e11ef55b05ce258aac1b7e35ba6d889c0d60a02d465fc52`. The repository copy removes one trailing space in the embedded font licence (SHA-256 `d8c1d3a0e327a21108938f7854f6a17ed3562e3f648eae4bc15d5601fe750b58`). The synthetic examples approve the finish, saved run and Run details hierarchy. Actual recording, storage, export and Ghost eligibility retain their owning contracts. The [UX specification](../knowledge/ux-design.md#after-run-layout) defines observable behavior.

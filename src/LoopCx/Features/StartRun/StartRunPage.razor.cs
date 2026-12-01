@@ -24,6 +24,7 @@ public partial class StartRunPage
     private LoopCx.Features.GhostRun.RouteKey? ghostInitialRoute;
     private LoopCx.Features.GhostRun.Ui.GhostRoutesPage? ghostCatalogue;
     private Guid? historyInitialRun;
+    private bool historyInitialDetails, historyFromFinish;
     private LoopCx.Features.History.HistoryPage? historyPage;
     private LoopCx.Features.Settings.SettingsPage? settingsPage;
     private bool initialHealthSettings;
@@ -237,8 +238,10 @@ public partial class StartRunPage
         RunService.DismissSaved();
     }
 
-    private async Task OpenHistory(Guid? runId)
+    private async Task OpenHistory(Guid? runId, bool fromFinish = false, bool showDetails = false)
     {
+        historyFromFinish = fromFinish;
+        historyInitialDetails = showDetails;
         if (showHistory && runId is null)
         {
             if (historyPage is not null) await historyPage.ShowList();
@@ -252,6 +255,15 @@ public partial class StartRunPage
         showHistory = true;
         CoreDialogNavigation.Close = () => _ = InvokeAsync(() => historyPage?.GoBack() ?? Task.CompletedTask);
         await exit; // Destination ownership is already committed; a later click cannot be overwritten here.
+    }
+
+    private void ReturnToFinish()
+    {
+        showHistory = false;
+        historyPage = null;
+        historyFromFinish = false;
+        CoreDialogNavigation.Close = null;
+        focusPending = RunService.Snapshot?.Storage?.State == "saved" ? "finish-view-run" : "start-heading";
     }
 
     private async Task LeaveHistoryEntrySurface()
@@ -394,7 +406,7 @@ public partial class StartRunPage
         if (healthSettingsReturnRun is { } runId)
         {
             healthSettingsReturnRun = null;
-            await OpenHistory(runId);
+            await OpenHistory(runId, fromFinish: historyFromFinish, showDetails: true);
             return;
         }
         showSettings = false;

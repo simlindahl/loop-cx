@@ -1,0 +1,71 @@
+@using LoopCx.Features.ActiveRun
+@using System.Globalization
+
+@{
+    var distance = IsRace ? Main : Total;
+    var hasDistance = distance is { MeasuredMetres: > 0 } || distance?.KnownGpsActiveTime > TimeSpan.Zero;
+    var pace = Main?.AveragePaceSecondsPerKilometre ?? Main?.PartialGpsPaceSecondsPerKilometre;
+}
+
+@if (IsRace)
+{
+    <RunResultFigure Value="@Time(RaceTime)" Label="race time" />
+}
+else if (IsIntervals)
+{
+    <RunResultFigure Value="@Time(MainActive)" Label="main set · active" />
+}
+else if (hasDistance)
+{
+    <RunResultFigure Value="@Kilometres(distance!.MeasuredMetres)" Label="km total" />
+}
+else
+{
+    <RunResultFigure Value="@Time(TotalActive)" Label="active time" />
+}
+
+@if (IsRace || IsIntervals || hasDistance)
+{
+    <dl class="result-stats">
+        @if (IsIntervals && CompletedWork is { } count)
+        {
+            <div><dt>Work intervals</dt><dd>@count completed</dd></div>
+        }
+        @if (IsRace || IsIntervals)
+        {
+            <div><dt>@(IsRace ? "Distance" : "Total distance")</dt><dd>@(hasDistance ? $"{Kilometres(distance!.MeasuredMetres)} km" : "Unavailable")</dd></div>
+        }
+        else
+        {
+            <div><dt>Active time</dt><dd>@Time(TotalActive)</dd></div>
+            @if (pace is > 0 && pace < TimeSpan.MaxValue.TotalSeconds)
+            {
+                <div><dt>Pace</dt><dd>
+                    @Time(TimeSpan.FromSeconds(Math.Round(pace.Value))) min/km
+                    @if (Main?.PartialGpsPaceSecondsPerKilometre is not null)
+                    {
+                        <small>Partial GPS · @Time(Main.KnownGpsActiveTime) of @Time(Main.ActiveTime) measured</small>
+                    }
+                </dd></div>
+            }
+        }
+    </dl>
+}
+else
+{
+    <p>Distance and pace unavailable@(Total?.UnknownGpsActiveTime > TimeSpan.Zero ? " · no usable GPS data" : "")</p>
+}
+
+@code {
+    [Parameter] public MeasuredStatistics? Total { get; set; }
+    [Parameter] public MeasuredStatistics? Main { get; set; }
+    [Parameter] public TimeSpan? TotalActive { get; set; }
+    [Parameter] public TimeSpan? MainActive { get; set; }
+    [Parameter] public TimeSpan? RaceTime { get; set; }
+    [Parameter] public bool IsRace { get; set; }
+    [Parameter] public bool IsIntervals { get; set; }
+    [Parameter] public int? CompletedWork { get; set; }
+
+    private static string Time(TimeSpan? time) => time is { } value ? $"{(long)value.TotalMinutes}:{value.Seconds:00}" : "Unavailable";
+    private static string Kilometres(double metres) => (metres / 1000).ToString("0.00", CultureInfo.InvariantCulture);
+}

@@ -1,0 +1,9 @@
+<p class="result-figure">
+    <strong>@Value</strong>
+    <small>@Label</small>
+</p>
+
+@code {
+    [Parameter, EditorRequired] public string Value { get; set; } = "";
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+}

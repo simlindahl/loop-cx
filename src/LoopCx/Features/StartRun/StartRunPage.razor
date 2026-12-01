@@ -1,10 +1,14 @@
 @using LoopCx.Features.ActiveRun
 @implements IAsyncDisposable
 @inject Microsoft.JSInterop.IJSRuntime JS
+@{
+    var showingFinish = !showSettings && !showHistory && !showGhostCatalogue
+        && RunService.Snapshot is { Phase: "Finished" };
+}
 <main data-motion-surface="@MotionSurface">
     <header>
         <h1>LOOP Cx</h1>
-        @if (!showSettings && RunService.Snapshot is not null) { <button id="active-settings" type="button" @onclick="OpenSettingsDestination">Settings</button> }
+        @if (!showSettings && RunService.Snapshot is { Phase: not "Finished" }) { <button id="active-settings" type="button" @onclick="OpenSettingsDestination">Settings</button> }
     </header>
     @if (showSettings)
     {
@@ -12,7 +16,7 @@
     }
     else if (showHistory)
     {
-        <LoopCx.Features.History.HistoryPage @ref="historyPage" InitialRun="historyInitialRun" OnHealthSettings="OpenHistoryHealthSettings" OnTraining="ShowTraining" OnGhostRoute="route => OpenGhostCatalogue(route)" />
+        <LoopCx.Features.History.HistoryPage @ref="historyPage" InitialRun="historyInitialRun" InitialDetails="historyInitialDetails" ReturnToFinish="historyFromFinish" OnBackToFinish="ReturnToFinish" OnHealthSettings="OpenHistoryHealthSettings" OnTraining="ShowTraining" OnGhostRoute="route => OpenGhostCatalogue(route)" />
     }
     else if (showGhostCatalogue)
     {
@@ -20,7 +24,40 @@
     }
     else if (RunService.Snapshot is { Ghost: not null } ghostState)
     {
-        <LoopCx.Features.GhostRun.Ui.GhostLivePage @key="ghostState.Id" State="ghostState" Visible="@(pageVisible && dialogMode is null)" OnCatalogue="() => OpenGhostCatalogue(null)" OnRoute="route => OpenGhostCatalogue(route)" OnViewRun="id => OpenHistory(id)" OnTraining="BackToTraining" OnEndRequest="OpenGhostEnd" OnPauseManually="PauseGhostManually" />
+        <LoopCx.Features.GhostRun.Ui.GhostLivePage @key="ghostState.Id" State="ghostState" Visible="@(pageVisible && dialogMode is null)" OnCatalogue="() => OpenGhostCatalogue(null)" OnViewRun="id => OpenHistory(id, fromFinish: true)" OnTraining="BackToTraining" OnEndRequest="OpenGhostEnd" OnPauseManually="PauseGhostManually" />
+    }
+    else if (RunService.Snapshot is { Phase: "Finished" } finished)
+    {
+        var race = finished.FrozenTemplate?.ProtocolId == CoreTemplate.RaceProtocol;
+        var interval = finished.TemplateId == "C1";
+        var statistics = finished.Statistics;
+        <section aria-labelledby="phase-heading">
+            <p class="eyebrow">@(finished.FrozenTemplate?.ShortcutName ?? finished.FrozenTemplate?.ProtocolId ?? finished.TemplateId)</p>
+            <h2 id="phase-heading" tabindex="-1" data-motion-state="@MotionKey">@(finished.Storage?.Error is not null ? "Couldn’t save run" : "Run complete")</h2>
+            @if (finished.Storage?.State == "saved")
+            {
+                <LoopCx.Features.History.CoreResultHeadline Total="statistics?.Total" Main="statistics?.Main"
+                    TotalActive="@(statistics?.Total.ActiveTime ?? TimeSpan.FromSeconds(finished.ActiveSeconds))" MainActive="statistics?.Main.ActiveTime"
+                    IsIntervals="interval" CompletedWork="finished.WorkRepetition" IsRace="race" RaceTime="statistics?.ObservedElapsed" />
+                <p role="status">Saved on this device</p>
+                <div class="finish-actions">
+                    <button id="finish-view-run" type="button" class="primary" @onclick="() => OpenHistory(finished.Id, fromFinish: true)">View run</button>
+                    <button type="button" @onclick="BackToTraining">Done</button>
+                </div>
+            }
+            else if (finished.Storage is { Error: not null } failure)
+            {
+                <p role="alert">@(failure.CanRetry ? "Keep LOOP Cx open and retry to save this run." : "Local storage could not be read. Saving cannot be retried in this run.")</p>
+                @if (failure.CanRetry)
+                {
+                    <button type="button" class="primary" @onclick='() => RunService.Command("retry-saving")'>Retry saving</button>
+                }
+            }
+            else
+            {
+                <p role="status">Saving run…</p>
+            }
+        </section>
     }
     else if (RunService.Snapshot is { } state)
     {
@@ -31,19 +68,13 @@
                 <p>Recent data may be lost if the app closes.</p>
                 @if (state.Storage.CanRetry)
                 {
-                    <p>@(state.Phase == "Finished" ? "The run has ended, but its final save is not confirmed." : state.Paused ? "Training is paused." : "Training is still running.")</p>
+                    <p>@(state.Paused ? "Training is paused." : "Training is still running.")</p>
                     <button type="button" @onclick='() => RunService.Command("retry-saving")'>Retry saving</button>
                 }
                 else { <p>Local storage could not be read. Saving cannot be retried in this run.</p> }
             </aside>
         }
-        @if (state.Storage?.State == "saved")
-        {
-            <p role="status">Run saved locally.</p>
-            <button type="button" class="primary" @onclick="() => OpenHistory(state.Id)">View run</button>
-            <button type="button" @onclick="BackToTraining">Back to training</button>
-        }
-        var finalMain = state.Phase is "Cooldown" or "Finished";
+        var finalMain = state.Phase == "Cooldown";
         var split = finalMain ? state.Statistics?.CompletedSplits.LastOrDefault() : state.Statistics?.CurrentSplit;
         var race = state.FrozenTemplate?.ProtocolId == CoreTemplate.RaceProtocol;
         var interval = state.TemplateId == "C1";
@@ -316,11 +347,14 @@
     {
         <p role="alert">@(error ?? RunService.StartError)</p>
     }
-    <nav class="destination-nav" aria-label="App">
-        <button id="nav-training" type="button" aria-current="@(!showSettings && !showHistory ? "page" : null)" @onclick="ShowTraining">Training</button>
-        <button id="nav-history" type="button" aria-current="@(showHistory ? "page" : null)" @onclick="() => OpenHistory(null)">History</button>
-        <button id="nav-settings" type="button" aria-current="@(showSettings ? "page" : null)" @onclick="OpenSettingsDestination">Settings</button>
-    </nav>
+    @if (!showingFinish)
+    {
+        <nav class="destination-nav" aria-label="App">
+            <button id="nav-training" type="button" aria-current="@(!showSettings && !showHistory ? "page" : null)" @onclick="ShowTraining">Training</button>
+            <button id="nav-history" type="button" aria-current="@(showHistory ? "page" : null)" @onclick="() => OpenHistory(null)">History</button>
+            <button id="nav-settings" type="button" aria-current="@(showSettings ? "page" : null)" @onclick="OpenSettingsDestination">Settings</button>
+        </nav>
+    }
 </main>
 
 @if (dialogMode is not null)
