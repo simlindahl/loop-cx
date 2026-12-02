@@ -24,6 +24,8 @@ def check_package():
         assert "assets/wwwroot/fonts/space-grotesk.ttf" in names
         assert "LoopCx.styles.css" in package.read("assets/wwwroot/index.html").decode("utf-8")
         assert "assets/wwwroot/fonts/FONT-LICENSE.txt" in names
+        assert package.read("assets/wwwroot/loop-mark.svg") == Path("src/LoopCx/Resources/AppIcon/appiconfg.svg").read_bytes()
+        assert "assets/wwwroot/js/launch-wordmark.js" in names
     print("PASS: APK contains linked Razor scoped stylesheet and bundled font license")
 
 
@@ -173,13 +175,13 @@ def scroll_to_top():
     reset = {"index": len(resets), "topConfirmed": False}
     resets.append(reset)
     # A long 200% Work/Saved page can start several screens below its heading.
-    # Confirm the actual own heading inside the viewport, rather than assuming three swipes reach it.
+    # Confirm the complete app wordmark is visible before searching down the page.
     for attempt in range(13):
         root = capture("reset-top-" + str(reset["index"]) + "-" + str(attempt), "")
         webview = next(n for n in root.iter("node") if n.get("class") == "android.webkit.WebView" and n.get("package") == PACKAGE)
         vx1, vy1, vx2, vy2 = map(int, re.findall(r"\d+", webview.get("bounds")))
         for node in root.iter("node"):
-            if node.get("text") != "LOOP Cx" or node.get("class") != "android.widget.TextView" or node.get("package") != PACKAGE:
+            if node.get("package") != PACKAGE or "LOOP Cx" not in (node.get("text"), node.get("content-desc")):
                 continue
             x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
             if vx1 <= x1 < x2 <= vx2 and vy1 < y1 < y2 <= vy2:
@@ -188,7 +190,7 @@ def scroll_to_top():
         if attempt < 12:
             adb("shell", "input", "swipe", str(screen_width//2), str(int(screen_height*0.3)),
                 str(screen_width//2), str(int(screen_height*0.8)), "400")
-    raise AssertionError("Could not confirm actual top heading after bounded upward scrolling")
+    raise AssertionError("Could not confirm app wordmark after bounded upward scrolling")
 
 
 def reachable_button(name, label, latest_completed_run=False):
