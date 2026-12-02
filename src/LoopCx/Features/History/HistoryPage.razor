@@ -3,6 +3,48 @@
 @using LoopCx.Features.ActiveRun
 @using LoopCx.Features.GhostRun.Ui
 @{
+    RenderFragment<IReadOnlyList<StoredSplit>> IntervalValues = splits => @<div class="recorded-intervals">
+        @foreach (var interval in splits.GroupBy(split => split.Repetition))
+        {
+            <section>
+                <h3>Interval @interval.Key</h3>
+                @foreach (var split in interval)
+                {
+                    <h4>@split.Phase · @Time(split.Active)@(split.FinalPartial ? " · partial" : "")</h4>
+                    <dl>
+                        <div>
+                            <dt>Pace</dt>
+                            <dd>
+                                @if ((split.Pace ?? split.PartialGpsPaceSecondsPerKilometre) is { } pace)
+                                {
+                                    @PaceValue(pace) <small>min/km</small>
+                                }
+                                else
+                                {
+                                    <span>Unavailable</span>
+                                }
+                                @if (split.GpsKnown is { } gps)
+                                {
+                                    <small>@(gps > TimeSpan.Zero && split.GpsUnknown > TimeSpan.Zero ? "Partial GPS · " : "GPS · ") @Time(gps) of @Time(split.Active) measured</small>
+                                }
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Avg heart rate</dt>
+                            <dd>
+                                @(split.HeartRate is { } bpm ? Number(bpm) + " bpm" : "Unavailable")
+                                @if (split.HrKnown is { } hr)
+                                {
+                                    <small>@(hr > TimeSpan.Zero && split.HrUnknown > TimeSpan.Zero ? "Partial HR · " : "HR · ") @Time(hr) of @Time(split.Active) measured</small>
+                                }
+                            </dd>
+                        </div>
+                        <div><dt>Distance</dt><dd>@(split.HasMeasuredDistance ? Metres(split.Metres) + " km" : "Unavailable")</dd></div>
+                    </dl>
+                }
+            </section>
+        }
+    </div>;
     RenderFragment<IReadOnlyList<StoredSplit>> intervalSplits = splits => @<div class="recorded-intervals">
         @foreach (var interval in splits.GroupBy(split => split.Repetition))
         {
@@ -54,8 +96,18 @@
     }
     else
     {
-    <button type="button" @onclick="GoBack">← @BackLabel</button>
-    <h2 id="history-heading" tabindex="-1" data-motion-group="@(HasMotionDestination ? "" : null)">@(sharingRun is not null ? "Your run, as data." : detailDestination is not null ? DetailTitle : partial is not null ? "Interrupted run" : ghostResult is not null ? "Ghost Run" : detail is null ? "History" : detail.Summary.Name)</h2>
+    @if (FinishResultHome)
+    {
+        <div class="saved-top">
+            <p role="status">Saved on this device</p>
+            <button type="button" class="primary" @onclick="OnTraining">Done</button>
+        </div>
+    }
+    else
+    {
+        <button type="button" @onclick="GoBack">← @BackLabel</button>
+    }
+    <h2 id="history-heading" tabindex="-1" data-motion-group="@(HasMotionDestination ? "" : null)">@(sharingRun is not null ? "Your run, as data." : detailDestination is not null ? DetailTitle : partial is not null ? "Interrupted run" : ghostResult is not null ? "Ghost Run" : detail is not null ? detail.Summary.Name : FinishResult ? "Saved run" : "History")</h2>
     @if (error is not null) { <p role="alert">@error</p> }
     @if (busy) { <p role="status">@(savingRecordedPart ? "Saving recorded part…" : "Loading stored recording…")</p> }
     <div data-motion-group="@(HasMotionContent ? "" : null)">
@@ -194,164 +246,163 @@
         <button id="history-share" type="button" @onclick="ShowShare">Share workout data</button>
         }
     }
-    else if (detail is { } stored && detailDestination is "splits" or "zones")
+    else if (detail is { } stored && detailDestination == "splits")
     {
         @if (stored.Summary.Synthetic) { <p>Synthetic test recording · not a physical workout.</p> }
-        @if (detailDestination == "splits")
+        var intervalPolicy = stored.Measurements.SplitPolicy?.Basis == SplitBasis.Intervals;
+        <h3>@(intervalPolicy ? "Intervals" : "Main-set splits")</h3>
+        @if (!intervalPolicy && stored.Measurements.SplitPolicy is { } policy)
         {
-            var intervalPolicy = stored.Measurements.SplitPolicy?.Basis == SplitBasis.Intervals;
-            <h3>@(intervalPolicy ? "Intervals" : "Main-set splits")</h3>
-            @if (!intervalPolicy && stored.Measurements.SplitPolicy is { } policy)
-            {
-                <p>Recorded split interval · @policy.Label</p>
-            }
-            @if (stored.Measurements.Splits is not { } splits) { <p>Split measurements unavailable.</p> }
-            else if (splits.Count == 0) { <p>No recorded main-set splits.</p> }
-            else if (intervalPolicy)
-            {
-                @intervalSplits(splits)
-            }
-            else
-            {
-                <p>Frozen recorded results. Final partial split included once; missing measurements are not zero.</p>
-                <table class="split-table">
-                    <caption>Main-set splits · time min:sec · distance km · pace min/km · heart rate bpm</caption>
-                    <thead><tr><th scope="col">Split</th><th scope="col">Time</th><th scope="col">km</th><th scope="col">Avg pace</th><th scope="col">Avg HR</th></tr></thead>
-                    <tbody>@foreach (var split in splits)
-                    {
-                        <tr><th scope="row">@SplitLabel(split)</th><td>@Time(split.Active)</td><td>@if (split.HasMeasuredDistance) { @Metres(split.Metres) } else { <span role="img" aria-label="Unavailable">—</span> }</td><td>@if (split.Pace is > 0 || split.PartialGpsPaceSecondsPerKilometre is > 0) { @SplitPace(split) } else { <span role="img" aria-label="Unavailable">—</span> }</td><td>@if (split.HeartRate is { } bpm) { @Number(bpm) } else { <span role="img" aria-label="Unavailable">—</span> }</td></tr>
-                    }</tbody>
-                </table>
-                <p class="split-table">— Unavailable. Missing measurements are not zero.</p>
-                <details class="split-table"><summary>Split measurement coverage</summary>
-                    @foreach (var split in splits) { <p>Split @SplitLabel(split) · @SplitCoverage(split)</p> }
-                </details>
-                <div class="split-cards">
-                    @foreach (var split in splits)
-                    {
-                        <section><h4>Split @SplitLabel(split)</h4><dl class="split-metrics">
-                            <div><dt>Active · min:sec</dt><dd>@Time(split.Active)</dd></div>
-                            <div><dt>Distance · km</dt><dd>@(split.HasMeasuredDistance ? Metres(split.Metres) : "Unavailable")</dd></div>
-                            <div><dt>Pace · min/km</dt><dd>@SplitPace(split)</dd></div>
-                            <div><dt>Avg heart rate · bpm</dt><dd>@Number(split.HeartRate)</dd></div>
-                        </dl><p>@SplitCoverage(split)</p></section>
-                    }
-                </div>
-            }
-            <h3>Recorded phases</h3>
-            <p>Active time excludes pauses. Elapsed requires recorded start and end times; planned durations are never substituted.</p>
-            @if (stored.Measurements.Phases is not { Count: > 0 } phases) { <p>Recorded phases unavailable.</p> }
-            else
-            {
-                <table class="phase-table"><caption>Recorded phases · min:sec</caption><thead><tr><th scope="col">Phase</th><th scope="col">Active</th><th scope="col">Elapsed</th></tr></thead>
-                    <tbody>@foreach (var phase in phases) { <tr><th scope="row">@PhaseLabel(phase)</th><td>@Time(phase.Active)</td><td>@Time(phase.Elapsed)</td></tr> }</tbody>
-                </table>
-                <div class="phase-cards">
-                    @foreach (var phase in phases)
-                    {
-                        <section><h4>@PhaseLabel(phase)</h4><dl class="split-metrics">
-                            <div><dt>Active · min:sec</dt><dd>@Time(phase.Active)</dd></div>
-                            <div><dt>Elapsed · min:sec</dt><dd>@Time(phase.Elapsed)</dd></div>
-                        </dl></section>
-                    }
-                </div>
-            }
-            @if (!intervalPolicy)
-            {
-                <p>Per-phase distance, pace and heart rate: Unavailable. Whole-run totals are not divided between phases.</p>
-            }
+            <p>Recorded split interval · @policy.Label</p>
+        }
+        @if (stored.Measurements.Splits is not { } splits) { <p>Split measurements unavailable.</p> }
+        else if (splits.Count == 0) { <p>No recorded main-set splits.</p> }
+        else if (intervalPolicy)
+        {
+            @intervalSplits(splits)
         }
         else
         {
-            <p>Frozen boundaries from this run's start. Time is based on valid recorded heart rate, not the intended target. Times are displayed in whole seconds.</p>
-            @foreach (var entry in new[] { ("Main set", stored.Measurements.Main), ("Whole run · includes warm-up and cool-down", stored.Measurements.Whole) })
-            {
-                var scope = entry.Item2;
-                <section><h3>@entry.Item1</h3><p>@Time(scope.Active) active</p>
-                    <ZoneDistribution Scope="scope" />
-                    @if (scope.Zones.Count == 0) { <p>Frozen heart-rate boundaries unavailable or not configured for this run.</p> }
-                    else
-                    {
-                        <table><caption>Frozen heart-rate boundaries · bpm · time min:sec</caption><thead><tr><th scope="col">Zone</th><th scope="col">bpm</th><th scope="col">Time</th></tr></thead><tbody>
-                            @foreach (var zone in scope.Zones) { <tr><th scope="row">Zone @zone.Number</th><td>@zone.MinimumBpm–@zone.MaximumBpm</td><td>@Time(zone.Active)</td></tr> }
-                        </tbody></table>
-                    }
-                    <dl><div><dt>Known heart rate outside these zones</dt><dd>@Time(scope.Outside)</dd></div>
-                        <div><dt>Unknown heart rate</dt><dd>@Time(scope.Unknown)</dd></div>
-                        <div><dt>Known heart-rate coverage</dt><dd>@Time(scope.Known) of @Time(scope.Active) active</dd></div></dl>
-                </section>
-            }
-            <p>Outside-zone time is known heart rate; unknown time is not assigned to a zone. The stored aggregate does not distinguish below Zone 1 from above maximum.</p>
+            <p>Frozen recorded results. Final partial split included once; missing measurements are not zero.</p>
+            <table class="split-table">
+                <caption>Main-set splits · time min:sec · distance km · pace min/km · heart rate bpm</caption>
+                <thead><tr><th scope="col">Split</th><th scope="col">Time</th><th scope="col">km</th><th scope="col">Avg pace</th><th scope="col">Avg HR</th></tr></thead>
+                <tbody>@foreach (var split in splits)
+                {
+                    <tr><th scope="row">@SplitLabel(split)</th><td>@Time(split.Active)</td><td>@if (split.HasMeasuredDistance) { @Metres(split.Metres) } else { <span role="img" aria-label="Unavailable">—</span> }</td><td>@if (split.Pace is > 0 || split.PartialGpsPaceSecondsPerKilometre is > 0) { @SplitPace(split) } else { <span role="img" aria-label="Unavailable">—</span> }</td><td>@if (split.HeartRate is { } bpm) { @Number(bpm) } else { <span role="img" aria-label="Unavailable">—</span> }</td></tr>
+                }</tbody>
+            </table>
+            <p class="split-table">— Unavailable. Missing measurements are not zero.</p>
+            <details class="split-table"><summary>Split measurement coverage</summary>
+                @foreach (var split in splits) { <p>Split @SplitLabel(split) · @SplitCoverage(split)</p> }
+            </details>
+            <div class="split-cards">
+                @foreach (var split in splits)
+                {
+                    <section><h4>Split @SplitLabel(split)</h4><dl class="split-metrics">
+                        <div><dt>Active · min:sec</dt><dd>@Time(split.Active)</dd></div>
+                        <div><dt>Distance · km</dt><dd>@(split.HasMeasuredDistance ? Metres(split.Metres) : "Unavailable")</dd></div>
+                        <div><dt>Pace · min/km</dt><dd>@SplitPace(split)</dd></div>
+                        <div><dt>Avg heart rate · bpm</dt><dd>@Number(split.HeartRate)</dd></div>
+                    </dl><p>@SplitCoverage(split)</p></section>
+                }
+            </div>
+        }
+        <h3>Recorded phases</h3>
+        <p>Active time excludes pauses. Elapsed requires recorded start and end times; planned durations are never substituted.</p>
+        @if (stored.Measurements.Phases is not { Count: > 0 } phases) { <p>Recorded phases unavailable.</p> }
+        else
+        {
+            <table class="phase-table"><caption>Recorded phases · min:sec</caption><thead><tr><th scope="col">Phase</th><th scope="col">Active</th><th scope="col">Elapsed</th></tr></thead>
+                <tbody>@foreach (var phase in phases) { <tr><th scope="row">@PhaseLabel(phase)</th><td>@Time(phase.Active)</td><td>@Time(phase.Elapsed)</td></tr> }</tbody>
+            </table>
+            <div class="phase-cards">
+                @foreach (var phase in phases)
+                {
+                    <section><h4>@PhaseLabel(phase)</h4><dl class="split-metrics">
+                        <div><dt>Active · min:sec</dt><dd>@Time(phase.Active)</dd></div>
+                        <div><dt>Elapsed · min:sec</dt><dd>@Time(phase.Elapsed)</dd></div>
+                    </dl></section>
+                }
+            </div>
+        }
+        @if (!intervalPolicy)
+        {
+            <p>Per-phase distance, pace and heart rate: Unavailable. Whole-run totals are not divided between phases.</p>
         }
     }
     else if (detail is { } run)
     {
+        var mainDistance = Distance(run.Main);
+        var averageHeartRate = Number(run.Main?.AverageHeartRate);
+        var intervalPolicy = run.Measurements.SplitPolicy?.Basis == SplitBasis.Intervals;
+        var interval = run.Plan?.Count(phase => phase.Kind == RunPhase.Work) > 1;
+        var race = run.Plan is [{ EndsOnCommand: true }];
+
         @if (run.Summary.Synthetic) { <p>Synthetic test recording · not a physical workout.</p> }
-        @if (detailDestination == "details")
+        <CoreResultHeadline Total="run.Summary.Total" Main="run.Main" TotalActive="run.Summary.TotalActive" MainActive="run.MainActive"
+            IsIntervals="interval" CompletedWork="@CompletedWork(run)" IsRace="race" RaceTime="run.MainElapsed" />
+        @if (intervalPolicy && run.Measurements.Splits is { Count: > 0 } splits)
         {
-            var mainDistance = Distance(run.Main);
-            var averageHeartRate = Number(run.Main?.AverageHeartRate);
-            <p>@run.Summary.Name</p>
-            <button id="history-splits" class="history-row detail-row" type="button" @onclick='() => ShowDetailDestination("splits")'><span>@(run.Measurements.SplitPolicy?.Basis == SplitBasis.Intervals ? "Intervals" : "Splits & phases")</span><span class="history-chevron" aria-hidden="true">›</span></button>
-            <button id="history-zones" class="history-row detail-row" type="button" @onclick='() => ShowDetailDestination("zones")'><span>Time in zones</span><span class="history-chevron" aria-hidden="true">›</span></button>
-            <button id="history-route" class="history-row detail-row" type="button" @onclick='() => ShowDetailDestination("route")'><span>Route</span><span class="history-chevron" aria-hidden="true">›</span></button>
-            <details data-history-disclosure>
-                <summary>Measurements</summary>
-                <div data-history-disclosure-content>
-                    <p>@Started(run.Summary)</p>
-                    <dl>
-                        <div><dt>Total active / elapsed</dt><dd>@Time(run.Summary.TotalActive) / @Time(run.TotalElapsed)</dd></div>
-                        <div><dt>Main active / elapsed</dt><dd>@Time(run.MainActive) / @Time(run.MainElapsed)</dd></div>
-                        <div><dt>Main distance / pace</dt><dd>@(mainDistance == "Unavailable" ? mainDistance : mainDistance + " km") / @MainPace(run.Main)</dd></div>
-                        <div><dt>Main average heart rate</dt><dd>@(averageHeartRate == "Unavailable" ? averageHeartRate : averageHeartRate + " bpm")</dd></div>
-                    </dl>
-                    <p>@Coverage(run.Main)</p>
-                    <p>@ZoneSummary(run.Zones)</p>
-                </div>
-            </details>
-            <details data-history-disclosure>
-                <summary>Workout plan</summary>
-                <dl data-history-disclosure-content>
-                    <div><dt>Warm-up / cool-down</dt><dd>@Time(run.Warmup) / @Time(run.Cooldown)</dd></div>
-                    <div><dt>Workout source</dt><dd>@run.Summary.Source</dd></div>
-                    <div><dt>Planned main set</dt><dd>@Dose(run.Plan)</dd></div>
-                    <div><dt>Optional target</dt><dd>@StoredRunProjection.TargetSummary(run.Targets, run.Plan is { Count: 1 } && run.Plan[0].Kind == RunPhase.Work)</dd></div>
-                </dl>
-            </details>
-            <details data-history-disclosure open="@showExportSharing">
-                <summary>Export &amp; sharing</summary>
-                <div data-history-disclosure-content>
-                    <dl><div><dt>Health Connect</dt><dd>@run.Summary.ExportLabel</dd></div></dl>
-                    @if (run.Summary.ExportLabel is "Pending" or "Action required")
-                    {
-                        <p>Your run is saved locally. Export is not confirmed; review Health Connect write access in Settings if needed.</p>
-                        <button type="button" disabled="@busy" @onclick="RetryHealthConnect">Retry export</button>
-                        <button id="history-health-settings" type="button" @onclick="() => OnHealthSettings.InvokeAsync(run.Summary.Id)">Review Health Connect access</button>
-                    }
-                    @if (run.Summary.ExportLabel == "Exported")
-                    { <p>Written to Health Connect. This does not confirm WHOOP import.</p> }
-                    <button id="history-share" type="button" @onclick="ShowShare">Share workout data</button>
-                </div>
-            </details>
+            <IntervalMetricPlots Splits="splits">
+                @IntervalValues(splits)
+            </IntervalMetricPlots>
+            @if (run.Measurements.Phases is { Count: > 0 } phases)
+            {
+                <details data-history-disclosure>
+                    <summary>Recorded phases</summary>
+                    <div class="recorded-intervals" data-history-disclosure-content>
+                        @foreach (var phase in phases)
+                        {
+                            <section>
+                                <h3>@PhaseLabel(phase)</h3>
+                                <dl class="split-metrics">
+                                    <div><dt>Active · min:sec</dt><dd>@Time(phase.Active)</dd></div>
+                                    <div><dt>Elapsed · min:sec</dt><dd>@Time(phase.Elapsed)</dd></div>
+                                </dl>
+                            </section>
+                        }
+                    </div>
+                </details>
+            }
         }
         else
         {
-            var interval = run.Plan?.Count(phase => phase.Kind == RunPhase.Work) > 1;
-            var race = run.Plan is [{ EndsOnCommand: true }];
-            <CoreResultHeadline Total="run.Summary.Total" Main="run.Main" TotalActive="run.Summary.TotalActive" MainActive="run.MainActive"
-                IsIntervals="interval" CompletedWork="@CompletedWork(run)" IsRace="race" RaceTime="run.MainElapsed" />
-            @if (run.Measurements.SplitPolicy?.Basis == SplitBasis.Intervals && run.Measurements.Splits is { Count: > 0 } splits)
-            {
-                <IntervalPacePlot Splits="splits">@intervalSplits(splits)</IntervalPacePlot>
-            }
-            @if (run.IsContinuousGhostSource)
-            {
-                <button id="history-ghost" class="history-row detail-row" type="button" @onclick="OpenGhostRoutes"><span>Save route to Ghost Run</span><span class="history-chevron" aria-hidden="true">›</span></button>
-            }
-            <button id="history-details" class="history-row detail-row" type="button" @onclick='() => ShowDetailDestination("details")'><span>Run details</span><span class="history-chevron" aria-hidden="true">›</span></button>
+            <button id="history-splits" class="history-row detail-row" type="button" @onclick='() => ShowDetailDestination("splits")'>
+                <span>@(intervalPolicy ? "Intervals" : "Splits & phases")</span><span class="history-chevron" aria-hidden="true">›</span>
+            </button>
         }
+
+        <SavedRunZones @key="run.Summary.Id" Measurements="run.Measurements" />
+        <button id="history-route" class="history-row detail-row" type="button" @onclick='() => ShowDetailDestination("route")'>
+            <span>Route</span><span class="history-chevron" aria-hidden="true">›</span>
+        </button>
+        @if (run.IsContinuousGhostSource)
+        {
+            <button id="history-ghost" class="history-row detail-row" type="button" @onclick="OpenGhostRoutes">
+                <span>Save route to Ghost Run</span><span class="history-chevron" aria-hidden="true">›</span>
+            </button>
+        }
+        <details data-history-disclosure>
+            <summary>Measurements</summary>
+            <div data-history-disclosure-content>
+                <p>@Started(run.Summary)</p>
+                <dl>
+                    <div><dt>Total active / elapsed</dt><dd>@Time(run.Summary.TotalActive) / @Time(run.TotalElapsed)</dd></div>
+                    <div><dt>Main active / elapsed</dt><dd>@Time(run.MainActive) / @Time(run.MainElapsed)</dd></div>
+                    <div><dt>Main distance / pace</dt><dd>@(mainDistance == "Unavailable" ? mainDistance : mainDistance + " km") / @MainPace(run.Main)</dd></div>
+                    <div><dt>Main average heart rate</dt><dd>@(averageHeartRate == "Unavailable" ? averageHeartRate : averageHeartRate + " bpm")</dd></div>
+                </dl>
+                <p>@Coverage(run.Main)</p>
+                <p>@ZoneSummary(run.Zones)</p>
+            </div>
+        </details>
+        <details data-history-disclosure>
+            <summary>Workout plan</summary>
+            <dl data-history-disclosure-content>
+                <div><dt>Warm-up / cool-down</dt><dd>@Time(run.Warmup) / @Time(run.Cooldown)</dd></div>
+                <div><dt>Workout source</dt><dd>@run.Summary.Source</dd></div>
+                <div><dt>Planned main set</dt><dd>@Dose(run.Plan)</dd></div>
+                <div><dt>Optional target</dt><dd>@StoredRunProjection.TargetSummary(run.Targets, run.Plan is { Count: 1 } && run.Plan[0].Kind == RunPhase.Work)</dd></div>
+            </dl>
+        </details>
+        <details data-history-disclosure open="@showExportSharing">
+            <summary>Export &amp; sharing</summary>
+            <div data-history-disclosure-content>
+                <dl><div><dt>Health Connect</dt><dd>@run.Summary.ExportLabel</dd></div></dl>
+                @if (run.Summary.ExportLabel is "Pending" or "Action required")
+                {
+                    <p>Your run is saved locally. Export is not confirmed; review Health Connect write access in Settings if needed.</p>
+                    <button type="button" disabled="@busy" @onclick="RetryHealthConnect">Retry export</button>
+                    <button id="history-health-settings" type="button" @onclick="() => OnHealthSettings.InvokeAsync(run.Summary.Id)">Review Health Connect access</button>
+                }
+                @if (run.Summary.ExportLabel == "Exported")
+                { <p>Written to Health Connect. This does not confirm WHOOP import.</p> }
+                <button id="history-share" type="button" @onclick="ShowShare">Share workout data</button>
+            </div>
+        </details>
     }
-    else if (!busy)
+    else if (!busy && !FinishResult)
     {
         <p>Your work, kept local.</p>
         @foreach (var entry in HistoryEntries)

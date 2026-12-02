@@ -26,26 +26,18 @@
     {
         <LoopCx.Features.GhostRun.Ui.GhostLivePage @key="ghostState.Id" State="ghostState" Visible="@(pageVisible && dialogMode is null)" OnCatalogue="() => OpenGhostCatalogue(null)" OnViewRun="id => OpenHistory(id, fromFinish: true)" OnTraining="BackToTraining" OnEndRequest="OpenGhostEnd" OnPauseManually="PauseGhostManually" />
     }
+    else if (RunService.Snapshot is { Phase: "Finished", Storage.State: "saved" } saved)
+    {
+        <LoopCx.Features.History.HistoryPage @key="saved.Id" @ref="historyPage" InitialRun="saved.Id"
+            FinishResult="true" InitialDetails="finishExportSharing" OnHealthSettings="OpenHistoryHealthSettings"
+            OnTraining="ShowTraining" OnGhostRoute="route => OpenGhostCatalogue(route)" />
+    }
     else if (RunService.Snapshot is { Phase: "Finished" } finished)
     {
-        var race = finished.FrozenTemplate?.ProtocolId == CoreTemplate.RaceProtocol;
-        var interval = finished.TemplateId == "C1";
-        var statistics = finished.Statistics;
         <section aria-labelledby="phase-heading">
             <p class="eyebrow">@(finished.FrozenTemplate?.ShortcutName ?? finished.FrozenTemplate?.ProtocolId ?? finished.TemplateId)</p>
             <h2 id="phase-heading" tabindex="-1" data-motion-state="@MotionKey">@(finished.Storage?.Error is not null ? "Couldn’t save run" : "Run complete")</h2>
-            @if (finished.Storage?.State == "saved")
-            {
-                <LoopCx.Features.History.CoreResultHeadline Total="statistics?.Total" Main="statistics?.Main"
-                    TotalActive="@(statistics?.Total.ActiveTime ?? TimeSpan.FromSeconds(finished.ActiveSeconds))" MainActive="statistics?.Main.ActiveTime"
-                    IsIntervals="interval" CompletedWork="finished.WorkRepetition" IsRace="race" RaceTime="statistics?.ObservedElapsed" />
-                <p role="status">Saved on this device</p>
-                <div class="finish-actions">
-                    <button id="finish-view-run" type="button" class="primary" @onclick="() => OpenHistory(finished.Id, fromFinish: true)">View run</button>
-                    <button type="button" @onclick="BackToTraining">Done</button>
-                </div>
-            }
-            else if (finished.Storage is { Error: not null } failure)
+            @if (finished.Storage is { Error: not null } failure)
             {
                 <p role="alert">@(failure.CanRetry ? "Keep LOOP Cx open and retry to save this run." : "Local storage could not be read. Saving cannot be retried in this run.")</p>
                 @if (failure.CanRetry)
@@ -80,7 +72,8 @@
         var interval = state.TemplateId == "C1";
         var active = state.Phase != "Finished";
         var target = state.FrozenTemplate?.Targets;
-        var showPace = race || interval && state.Phase == "Work" && target?.Mode != CoreTargetMode.HeartRateZone;
+        var paceFirst = race || interval && state.Phase == "Work" && target?.Mode != CoreTargetMode.HeartRateZone;
+        var showPace = paceFirst || !interval;
         var phaseName = !active || interval ? PhaseLabel(state.Phase) : race ? "Race" : "Steady run";
         var workoutName = state.FrozenTemplate?.ShortcutName ?? (race ? null : interval ? "Intervals" : "Easy");
         RenderFragment paceReading = @<div>
@@ -96,26 +89,23 @@
                 }
                 else { <span role="img" aria-label="Unavailable">—</span> }
             </dd>
-            @if (state.LivePace?.Trend?.Direction is { } direction)
-            {
-                <p class="pace-trend">
-                    <span id="live-trend-arrow" aria-hidden="true" data-direction="@direction" data-pace="@(state.LivePace?.SecondsPerKilometre?.ToString(System.Globalization.CultureInfo.InvariantCulture))">@(direction == "Faster" ? "↗" : direction == "Slower" ? "↘" : "—")</span>
-                    <span>@direction</span>
-                </p>
-            }
         </div>;
         RenderFragment heartReading = @<div>
             <dt>Heart rate <small>bpm</small></dt>
             <dd class="heart-value">
-                @if (state.HeartRate?.CurrentBpm is { } liveBpm) { @HeartRate(liveBpm) }
+                @if (state.HeartRate is { Quality: "valid", CurrentBpm: { } liveBpm }) { @HeartRate(liveBpm) }
                 else { <span role="img" aria-label="Unavailable">—</span> }
-                <span class="heart-slot" aria-hidden="true">
+                <span class="heart-slot" aria-hidden="true" style="visibility: @(state.HeartRate is { Quality: "valid", CurrentBpm: not null } ? "visible" : "hidden")">
                     <svg id="live-heart" viewBox="0 0 24 24" focusable="false" data-bpm="@(state.HeartRate?.Quality == "valid" ? state.HeartRate.CurrentBpm : null)">
                         <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54z" />
                     </svg>
                 </span>
             </dd>
-            @if (interval && state.Phase == "Work" && target?.Mode == CoreTargetMode.HeartRateZone)
+            @if (state.HeartRate is not { Quality: "valid", CurrentBpm: not null })
+            {
+                <small>No current reading</small>
+            }
+            else if (interval && state.Phase == "Work" && target?.Mode == CoreTargetMode.HeartRateZone)
             {
                 <small>@CorePresentation.MeasuredZone(state.HeartRate)</small>
             }
@@ -139,43 +129,34 @@
             @if (state.Paused && interval && (state.Phase is "Work" or "Recovery")) { <p>Work @state.WorkRepetition of @state.WorkRepetitions</p> }
             @if (active)
             {
-                <p class="countdown">
-                    <strong>@Clock(race ? (long)(state.Statistics?.ObservedElapsed.TotalSeconds ?? 0) : state.RemainingSeconds ?? 0)</strong>
-                    <span>@(race ? "race time" : "remaining")</span>
-                </p>
-                @if (state.PhaseProgress is { } progress)
-                {
-                    <div class="phase-progress-track" data-paused="@(state.Paused ? "true" : "false")">
-                        <progress class="phase-progress" aria-label="Current phase elapsed"
-                            aria-valuetext="@($"{Clock((long)progress.Active.TotalSeconds)} of {Clock((long)progress.Duration.TotalSeconds)} active")"
-                            value="@progress.Active.TotalSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                            max="@progress.Duration.TotalSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)"></progress>
-                        <span @key="(state.Id, state.Phase, state.WorkRepetition, progress.Duration)"
-                            class="phase-progress-fill" aria-hidden="true"
-                            style="--phase-progress-ratio: @((progress.Active / progress.Duration).ToString(System.Globalization.CultureInfo.InvariantCulture));"></span>
+                <div class="run-clock-controls">
+                    <p class="countdown">
+                        <strong>@Clock(race ? (long)(state.Statistics?.ObservedElapsed.TotalSeconds ?? 0) : state.RemainingSeconds ?? 0)</strong>
+                        <span>@(race ? "race time" : "remaining")</span>
+                    </p>
+                    <div class="actions" aria-label="Workout controls">
+                        <button type="button" class="primary" @onclick="TogglePause">@(state.Paused ? "Resume" : "Pause")</button>
+                        @if (IsAutomatic(state))
+                        {
+                            <button type="button" @onclick='() => RunService.Command("pause")'>Pause manually</button>
+                        }
+                        @if (race)
+                        {
+                            <button type="button" @onclick="() => RunService.FinishRace(state.Id)">Finish</button>
+                        }
+                        @if (state.Phase is "Warmup" or "Cooldown")
+                        {
+                            <button type="button" @onclick='() => RunService.Command("extend")'>+1 min</button>
+                            <button type="button" @onclick='() => RunService.Command("skip")'>@(state.Phase == "Warmup" ? "Start main run" : "Finish")</button>
+                        }
                     </div>
-                }
-                <div class="actions" aria-label="Workout controls">
-                    <button type="button" class="primary" @onclick="TogglePause">@(state.Paused ? "Resume" : "Pause")</button>
-                    @if (IsAutomatic(state))
-                    {
-                        <button type="button" @onclick='() => RunService.Command("pause")'>Pause manually</button>
-                    }
-                    @if (race)
-                    {
-                        <button type="button" @onclick="() => RunService.FinishRace(state.Id)">Finish</button>
-                    }
-                    @if (state.Phase is "Warmup" or "Cooldown")
-                    {
-                        <button type="button" @onclick='() => RunService.Command("extend")'>+1 min</button>
-                        <button type="button" @onclick='() => RunService.Command("skip")'>@(state.Phase == "Warmup" ? "Start main run" : "Finish")</button>
-                    }
                 </div>
                 <section class="live-values" aria-label="Current workout focus">
                     <dl>
-                        @if (showPace) { @paceReading }
-                        else { @heartReading }
-                        @if (interval && state.Phase == "Work" && target?.Work is { } workTarget && target.Mode != CoreTargetMode.None)
+                        @if (paceFirst) { @paceReading }
+                        @heartReading
+                        @if (showPace && !paceFirst) { @paceReading }
+                        @if (!race && state.Phase == "Work" && target?.Work is { } workTarget && target.Mode != CoreTargetMode.None)
                         {
                             <div class="focus-context">
                                 <dt>Target</dt>
@@ -189,7 +170,7 @@
                                 <dd>@(repetition < repetitions ? $"Work · {repetition + 1} of {repetitions}" : "End of main set")</dd>
                             </div>
                         }
-                        else if (!interval && !race)
+                        @if (!interval && !race)
                         {
                             <div class="focus-context">
                                 <dt>Heart-rate zone</dt>
@@ -199,17 +180,51 @@
                     </dl>
                 </section>
             }
+            @if (state.Statistics is { } visibleStatistics)
+            {
+                var currentSplit = state.Phase == "Warmup" ? null : split;
+                <table class="live-comparison" aria-label="Whole run and split statistics">
+                    <thead>
+                        <tr>
+                            <th scope="col">Metric</th>
+                            <th scope="col">Total <small>Whole run</small></th>
+                            <th scope="col">Split <small>@(finalMain ? "Final" : "Current")</small></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><th scope="row">Active time</th><td>@StatisticTime(visibleStatistics.Total)</td><td>@StatisticTime(currentSplit)</td></tr>
+                        <tr><th scope="row">Distance <small>km</small></th><td>@StatisticDistance(visibleStatistics.Total)</td><td>@StatisticDistance(currentSplit)</td></tr>
+                        <tr><th scope="row">Avg pace <small>min/km</small></th><td>@CompactPace(visibleStatistics.Total)</td><td>@CompactPace(currentSplit)</td></tr>
+                    </tbody>
+                </table>
+            }
             <details @key="state.Id" class="core-disclosure" data-motion-disclosure="@(active && !race ? string.Empty : null)">
                 <summary>Run details</summary>
                 <div data-motion-disclosure-content>
-                    @if (active)
+                    @if (state.PhaseProgress is { } progress)
+                    {
+                        <div class="phase-progress-track" data-paused="@(state.Paused ? "true" : "false")">
+                            <progress class="phase-progress" aria-label="Current phase elapsed"
+                                aria-valuetext="@($"{Clock((long)progress.Active.TotalSeconds)} of {Clock((long)progress.Duration.TotalSeconds)} active")"
+                                value="@progress.Active.TotalSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                max="@progress.Duration.TotalSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)"></progress>
+                            <span @key="(state.Id, state.Phase, state.WorkRepetition, progress.Duration)"
+                                class="phase-progress-fill" aria-hidden="true"
+                                style="--phase-progress-ratio: @((progress.Active / progress.Duration).ToString(System.Globalization.CultureInfo.InvariantCulture));"></span>
+                        </div>
+                    }
+                    @if (!showPace)
                     {
                         <section class="live-values" aria-label="Additional live measurement">
-                            <dl>
-                                @if (showPace) { @heartReading }
-                                else { @paceReading }
-                            </dl>
+                            <dl>@paceReading</dl>
                         </section>
+                    }
+                    @if (state.LivePace?.Trend?.Direction is { } direction)
+                    {
+                        <p class="pace-trend">
+                            <span id="live-trend-arrow" aria-hidden="true" data-direction="@direction" data-pace="@(state.LivePace?.SecondsPerKilometre?.ToString(System.Globalization.CultureInfo.InvariantCulture))">@(direction == "Faster" ? "↗" : direction == "Slower" ? "↘" : "—")</span>
+                            <span>@direction</span>
+                        </p>
                     }
                     @if (state.HeartRate?.ConfigurationError is { } configurationError)
                     {
@@ -256,6 +271,7 @@
                         }
                         else
                         {
+                            <p><strong>Total coverage:</strong> @CoverageLabel(measurementStatistics.Total)</p>
                             <p><strong>Main coverage:</strong> @CoverageLabel(measurementStatistics.Main)</p>
                             <p><strong>Split coverage:</strong> @CoverageLabel(split)</p>
                         }
@@ -278,8 +294,9 @@
                     <section class="workout" @key="shortcut.Id" data-shortcut-id="@shortcut.Id">
                         <h3>@shortcut.Name</h3>
 <p>@shortcut.Request.ProtocolId · <span aria-hidden="true">@Dose(shortcut.Request)</span><span class="dose-description">@CorePresentation.DoseExplanation(shortcut.Request)</span></p>
-<p>@Times(shortcut.Request)<small>@WarmupCooldown(shortcut.Request)</small>
-</p>
+<p>@Times(shortcut.Request)<small>@WarmupCooldown(shortcut.Request)</small></p>
+                        <p>@TargetLabel(shortcut.Request.Targets, CoreTemplate.IsEasy(shortcut.Request.ProtocolId))
+                            · Splits: @((CoreTemplate.IsEasy(shortcut.Request.ProtocolId) ? statePreferences.EffectiveSplits : SplitPolicy.Intervals).Label)</p>
 <p>@TargetLabel(shortcut.Request.Targets, CoreTemplate.IsEasy(shortcut.Request.ProtocolId))</p>
                         <div class="actions">
 <button id="@($"edit-{shortcut.Id}")" type="button" @onclick="() => OpenEdit(shortcut)">Edit</button>
@@ -300,68 +317,70 @@
     else if (!loadFailed)
     {
         <section aria-labelledby="start-heading">
-            <div class="card-heading" data-motion-group>
-<h2 id="start-heading" tabindex="-1">Start a run</h2>
-<button id="core-settings" type="button" @onclick="OpenSettingsDestination">Settings</button>
-</div>
-            <button id="ghost-open" type="button" @onclick="() => OpenGhostCatalogue(null)">Ghost Run · Your routes</button>
-            <section class="workout" data-core-card data-motion-group aria-labelledby="c1-heading">
-                <div class="card-heading">
-<h3 id="c1-heading">C1 · Intervals</h3>
-<button id="change-c1" type="button" @onclick="OpenVariant">Change</button>
-</div>
-                <p>
-<strong>@SelectedC1.ProtocolId · @SelectedProtocol.Title</strong><br /><span aria-hidden="true">@Dose(SelectedC1)</span><span class="dose-description">@CorePresentation.DoseExplanation(SelectedC1)</span></p>
-                <p>@Times(SelectedC1)<small>@WarmupCooldown(SelectedC1)</small>
-</p>
-                <p id="c1-target">@TargetLabel(SelectedC1.Targets)</p>
-                <p id="c1-splits">Splits · @SplitPolicy.Intervals.Label</p>
-                <div class="actions">
-<button type="button" class="primary" aria-describedby="c1-target c1-splits" @onclick="() => Start(SelectedC1)">Start @SelectedC1.ProtocolId</button>
-<button id="personalise-c1" type="button" @onclick='() => OpenTarget(SelectedC1, "personalise-c1")'>Personalise</button>
-</div>
-                <button id="shortcut-c1" type="button" class="text" @onclick='() => OpenShortcut(SelectedC1, "shortcut-c1")'>Save shortcut</button>
-                <details class="core-disclosure">
-                    <summary>About this workout</summary>
-                    <p>@SelectedProtocol.Purpose</p>
-                </details>
+            <h2 id="start-heading" tabindex="-1" data-motion-group>Training</h2>
+            <section class="training-choice selected-choice" data-core-card data-motion-group aria-labelledby="c1-heading">
+                <div>
+                    <h3 id="c1-heading">@SelectedProtocol.Title</h3>
+                    <p>@PlannedTime(SelectedC1)</p>
+                </div>
+                <button type="button" class="primary" aria-label="@($"Start {SelectedC1.ProtocolId}")" @onclick="() => Start(SelectedC1)">Start</button>
             </section>
-            <section class="workout" data-core-card data-motion-group aria-labelledby="c2-heading">
-                <div class="card-heading">
-<h3 id="c2-heading">C2 · Steady</h3>
-<button id="change-c2" type="button" @onclick="OpenDuration">Change</button>
-</div>
-                <p><strong>C2.1 · Easy</strong></p>
-                <p><strong>@(statePreferences.C2Selection.ContinuousMinutes ?? 45) min main / total</strong><small>No warm-up or cool-down</small></p>
-                <p id="c2-target">Intended Zone 2 · steady, conversational running<small>@TargetLabel(statePreferences.C2Selection.Targets, true)</small></p>
-                <p id="c2-splits">Splits · @statePreferences.EffectiveSplits.Label</p>
-                <div class="actions">
-<button type="button" class="primary" aria-describedby="c2-target c2-splits" @onclick="() => Start(statePreferences.C2Selection)">Start Easy</button>
-<button id="target-c2" type="button" @onclick='() => OpenTarget(statePreferences.C2Selection, "target-c2")'>Adapt target</button>
-</div>
-                <button id="shortcut-c2" type="button" class="text" @onclick='() => OpenShortcut(statePreferences.C2Selection, "shortcut-c2")'>Save shortcut</button>
-                <details class="core-disclosure">
-                    <summary>C2.3 · Race</summary>
-                    <p id="race-purpose">Run your best time. The clock keeps running until you finish.</p>
-                    <button type="button" class="primary" aria-describedby="race-purpose" @onclick="StartRace">Start Race</button>
-                </details>
+            <section class="training-choice" data-core-card data-motion-group aria-labelledby="c2-heading">
+                <div>
+                    <h3 id="c2-heading">Easy run</h3>
+                    <p>@PlannedTime(statePreferences.C2Selection)</p>
+                </div>
+                <button type="button" aria-label="Start Easy" @onclick="() => Start(statePreferences.C2Selection)">Start</button>
             </section>
-            @if (statePreferences.Shortcuts.Count > 0) { <div class="card-heading">
-<h3>Saved shortcuts</h3>
-<button id="manage-shortcuts" type="button" @onclick="OpenManage">Manage shortcuts</button>
-</div> }
-            @foreach (var shortcut in statePreferences.Shortcuts)
+            @if (statePreferences.Shortcuts.Count > 0)
             {
-                <section class="workout" @key="shortcut.Id">
-<h3>@shortcut.Name</h3>
-<p>@shortcut.Request.ProtocolId · <span aria-hidden="true">@Dose(shortcut.Request)</span><span class="dose-description">@CorePresentation.DoseExplanation(shortcut.Request)</span></p>
-<p>@Times(shortcut.Request)<small>@WarmupCooldown(shortcut.Request)</small>
-</p>
-<p>@TargetLabel(shortcut.Request.Targets, CoreTemplate.IsEasy(shortcut.Request.ProtocolId))</p>
-<p id="@($"shortcut-splits-{shortcut.Id}")">Splits · @((CoreTemplate.IsEasy(shortcut.Request.ProtocolId) ? statePreferences.EffectiveSplits : SplitPolicy.Intervals).Label)</p>
-<button type="button" class="primary" aria-describedby="@($"shortcut-splits-{shortcut.Id}")" @onclick="() => Start(shortcut.Request with { ShortcutId = shortcut.Id, ShortcutName = shortcut.Name })">Start @shortcut.Name</button>
-</section>
+                <section class="training-shortcuts" aria-labelledby="shortcuts-heading">
+                    <h3 id="shortcuts-heading">Saved shortcuts</h3>
+                    @foreach (var shortcut in statePreferences.Shortcuts)
+                    {
+                        <button type="button" @key="shortcut.Id" aria-label="@($"Start {shortcut.Name}")" @onclick="() => Start(shortcut.Request with { ShortcutId = shortcut.Id, ShortcutName = shortcut.Name })">
+                            @shortcut.Name <span aria-hidden="true">→</span>
+                        </button>
+                    }
+                </section>
             }
+            <details class="core-disclosure workout-options" open="@restoreWorkoutOptions">
+                <summary>Workout options</summary>
+                <p>@LocationReadiness · @HeartRateReadiness</p>
+                <section aria-labelledby="c1-options">
+                    <h3 id="c1-options">C1 · @SelectedProtocol.Title</h3>
+                    <p>@CorePresentation.DoseExplanation(SelectedC1)</p>
+                    <p>@Times(SelectedC1)<small>@WarmupCooldown(SelectedC1)</small></p>
+                    <p>@TargetLabel(SelectedC1.Targets) · Splits: @SplitPolicy.Intervals.Label</p>
+                    <p>@SelectedProtocol.Purpose</p>
+                    <div class="actions">
+                        <button id="change-c1" type="button" @onclick="OpenVariant">Change</button>
+                        <button id="personalise-c1" type="button" @onclick='() => OpenTarget(SelectedC1, "personalise-c1")'>Personalise</button>
+                        <button id="shortcut-c1" type="button" class="text" @onclick='() => OpenShortcut(SelectedC1, "shortcut-c1")'>Save shortcut</button>
+                    </div>
+                </section>
+                <section aria-labelledby="easy-options">
+                    <h3 id="easy-options">C2 · Easy</h3>
+                    <p>@PlannedTime(statePreferences.C2Selection) · No warm-up or cool-down</p>
+                    <p>Intended Zone 2 · steady, conversational running</p>
+                    <p>@TargetLabel(statePreferences.C2Selection.Targets, true) · Splits: @statePreferences.EffectiveSplits.Label</p>
+                    <div class="actions">
+                        <button id="change-c2" type="button" @onclick="OpenDuration">Change</button>
+                        <button id="target-c2" type="button" @onclick='() => OpenTarget(statePreferences.C2Selection, "target-c2")'>Adapt target</button>
+                        <button id="shortcut-c2" type="button" class="text" @onclick='() => OpenShortcut(statePreferences.C2Selection, "shortcut-c2")'>Save shortcut</button>
+                    </div>
+                </section>
+                @if (statePreferences.Shortcuts.Count > 0)
+                {
+                    <button id="manage-shortcuts" type="button" @onclick="OpenManage">Manage shortcuts</button>
+                }
+            </details>
+            <details class="core-disclosure">
+                <summary>C2.3 · Race</summary>
+                <p id="race-purpose">Run your best time. The clock keeps running until you finish.</p>
+                <button type="button" class="primary" aria-describedby="race-purpose" @onclick="StartRace">Start Race</button>
+            </details>
+            <button id="ghost-open" type="button" @onclick="() => OpenGhostCatalogue(null)">Ghost Run · Your routes</button>
         </section>
     }
     @if (error is not null || RunService.StartError is not null)

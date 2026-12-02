@@ -1,0 +1,67 @@
+summary {
+    min-height: 48px;
+    padding-block: 12px;
+    cursor: pointer;
+}
+
+summary:focus-visible {
+    outline: 3px solid var(--cx-accent);
+    outline-offset: 4px;
+}
+
+.scope-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+}
+
+.scope-tabs button {
+    position: relative;
+    min-width: 0;
+    height: 100%;
+    margin: 0;
+    padding-inline: 4px;
+    border-radius: 6px 6px 0 0;
+    overflow-wrap: anywhere;
+}
+
+.scope-tabs button[aria-selected="true"] {
+    z-index: 1;
+    border-block-start: 2px solid var(--cx-accent);
+    border-block-end-color: var(--cx-surface);
+    background: var(--cx-surface);
+}
+
+.zone-panel {
+    margin-block-start: -1px;
+    padding: 8px;
+    border: 1px solid var(--cx-line);
+    background: var(--cx-surface);
+    overflow-wrap: anywhere;
+}
+
+.zone-panel table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+}
+
+.zone-panel caption {
+    text-align: start;
+    color: var(--cx-muted);
+}
+
+.zone-panel th,
+.zone-panel td {
+    padding: 4px 2px;
+    text-align: start;
+    border-block-end: 1px solid var(--cx-line);
+}
+
+.zone-panel dt {
+    color: var(--cx-muted);
+}
+
+.zone-panel dd {
+    margin: 0 0 8px;
+}

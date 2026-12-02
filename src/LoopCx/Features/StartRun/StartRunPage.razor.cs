@@ -14,7 +14,7 @@ public partial class StartRunPage
     private bool systemMotionPending = true;
     private bool resultPending;
     private string? lastMotionKey;
-    private bool managing;
+    private bool managing, restoreWorkoutOptions;
     private bool showSettings;
     private bool showHistory;
     private bool showGhostCatalogue;
@@ -29,6 +29,7 @@ public partial class StartRunPage
     private LoopCx.Features.Settings.SettingsPage? settingsPage;
     private bool initialHealthSettings;
     private Guid? healthSettingsReturnRun;
+    private bool healthSettingsReturnToCoreFinish, finishExportSharing;
     private bool managePending;
     private Guid? editingShortcutId;
     private string orderFeedback = "";
@@ -86,7 +87,45 @@ public partial class StartRunPage
     }
 
     private string MotionSurface => showGhostCatalogue ? "ghost-catalogue" : showHistory ? "history" : showSettings ? "settings" : managing ? "manage" : RunService.Snapshot is null ? "training" : "run";
+    private bool ShowingCoreFinish => !showHistory && !showSettings && !showGhostCatalogue
+        && RunService.Snapshot is { Ghost: null, Phase: "Finished", Storage.State: "saved" };
     private string MotionKey => $"{MotionSurface}:{RunService.Snapshot?.Id}:{RunService.Snapshot?.Phase}:{RunService.Snapshot?.Ghost?.PauseReason ?? RunService.Snapshot?.Motion?.PauseReason}";
+
+    private static string LocationReadiness
+    {
+        get
+        {
+            var context = global::Android.App.Application.Context;
+            var hasPermission = context.CheckSelfPermission(global::Android.Manifest.Permission.AccessFineLocation) == global::Android.Content.PM.Permission.Granted
+                || context.CheckSelfPermission(global::Android.Manifest.Permission.AccessCoarseLocation) == global::Android.Content.PM.Permission.Granted;
+
+            if (!hasPermission)
+            {
+                return "Location permission requested at start";
+            }
+
+            var location = context.GetSystemService(global::Android.Content.Context.LocationService) as global::Android.Locations.LocationManager;
+
+            return location?.IsProviderEnabled(global::Android.Locations.LocationManager.GpsProvider) == true
+                ? "GPS available at start"
+                : "GPS off · timed workouts can still start";
+        }
+    }
+
+    private static string HeartRateReadiness
+    {
+        get
+        {
+            var setup = HeartRatePreferences.Load();
+
+            if (setup.ConfigurationError is not null)
+            {
+                return "Heart-rate settings unavailable";
+            }
+
+            return setup.Configuration.DeviceAddress is null ? "No heart-rate sensor selected" : "Heart-rate sensor selected";
+        }
+    }
 
     private CoreStartRequest SelectedC1 => statePreferences.SelectedC1;
     private CoreProtocol SelectedProtocol => CoreProtocols.Find(statePreferences.SelectedProtocol);
@@ -169,6 +208,14 @@ public partial class StartRunPage
     private static string PhaseLabel(string phase) => phase switch { "Warmup" => "Warm-up", "Cooldown" => "Cool-down", _ => phase };
     private static string Duration(int seconds) => seconds % 60 == 0 ? $"{seconds / 60} min" : $"{seconds} sec";
     private static string TimeLabel(TimeSpan time) => time.Seconds == 0 ? $"{(int)time.TotalMinutes} min" : $"{(int)time.TotalMinutes}:{time.Seconds:00} min";
+    private string PlannedTime(CoreStartRequest request)
+    {
+        var resolved = CoreTemplate.Resolve(request, statePreferences.WarmupCooldown);
+        var total = resolved.Session.Plan.Aggregate(TimeSpan.Zero, static (sum, phase) => sum + phase.Duration.GetValueOrDefault());
+
+        return TimeLabel(total);
+    }
+
     private string Times(CoreStartRequest request)
     {
         var resolved = CoreTemplate.Resolve(request, statePreferences.WarmupCooldown);
@@ -194,6 +241,11 @@ public partial class StartRunPage
     private static string StatisticDistance(MeasuredStatistics? value) => value is null ? "Unavailable" : value.MeasuredMetres is > 0 || value.KnownGpsActiveTime > TimeSpan.Zero
         ? (value.MeasuredMetres / 1000).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : "Unavailable";
     private static string Pace(double? seconds) => seconds is > 0 && double.IsFinite(seconds.Value) ? Clock((long)Math.Round(seconds.Value)) : "Unavailable";
+    private static string CompactPace(MeasuredStatistics? measurement) =>
+        measurement?.PartialGpsPaceSecondsPerKilometre is { } partial
+            ? $"{Pace(partial)} · Partial GPS"
+            : Pace(measurement?.AveragePaceSecondsPerKilometre);
+
     private static string MainOrSplitPace(MeasuredStatistics? measurement)
     {
         if (measurement?.PartialGpsPaceSecondsPerKilometre is not { } partial)
@@ -310,6 +362,8 @@ public partial class StartRunPage
 
     private void ShowTraining()
     {
+        finishExportSharing = false;
+        restoreWorkoutOptions = false;
         ReloadPreferences();
         showGhostCatalogue = false;
         showHistory = false;
@@ -396,6 +450,7 @@ public partial class StartRunPage
     private void OpenHistoryHealthSettings(Guid runId)
     {
         healthSettingsReturnRun = runId;
+        healthSettingsReturnToCoreFinish = ShowingCoreFinish;
         OpenSettingsDestinationCore(true);
     }
 
@@ -406,13 +461,24 @@ public partial class StartRunPage
         if (healthSettingsReturnRun is { } runId)
         {
             healthSettingsReturnRun = null;
+            var backToCoreFinish = healthSettingsReturnToCoreFinish;
+            healthSettingsReturnToCoreFinish = false;
+
+            if (backToCoreFinish && RunService.Snapshot?.Id == runId)
+            {
+                showSettings = false;
+                settingsPage = null;
+                finishExportSharing = true;
+                return;
+            }
+
             await OpenHistory(runId, fromFinish: historyFromFinish, showDetails: true);
             return;
         }
         showSettings = false;
         settingsPage = null;
         CoreDialogNavigation.Close = null;
-        focusPending = RunService.Snapshot is null ? "core-settings" : "active-settings";
+        focusPending = RunService.Snapshot is null ? "nav-settings" : "active-settings";
     }
 
     private void ReloadPreferences()
@@ -582,7 +648,8 @@ public partial class StartRunPage
         if (module is not null) await module.InvokeVoidAsync("leaveSurface");
         managing = false;
         CoreDialogNavigation.Close = null;
-        focusPending = statePreferences.Shortcuts.Count > 0 ? "manage-shortcuts" : "start-heading";
+        restoreWorkoutOptions = statePreferences.Shortcuts.Count > 0;
+        focusPending = restoreWorkoutOptions ? "manage-shortcuts" : "start-heading";
         await InvokeAsync(StateHasChanged);
     }
 
@@ -679,6 +746,11 @@ public partial class StartRunPage
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (ShowingCoreFinish && dialogMode is null)
+        {
+            CoreDialogNavigation.Close = () => _ = InvokeAsync(() => historyPage?.GoBack() ?? Task.CompletedTask);
+        }
+
         motionPending |= lastMotionKey != MotionKey;
         if (!openPending && focusPending is null && !managePending && !motionPending && !resultPending && !systemMotionPending) return;
         try

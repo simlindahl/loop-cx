@@ -187,3 +187,17 @@ caption {
     border-bottom: 1px solid var(--cx-line);
     padding-block: 18px;
 }
+
+.saved-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 16px;
+    margin-block-end: 8px;
+}
+
+.saved-top p {
+    margin: 0;
+    color: var(--cx-muted);
+}

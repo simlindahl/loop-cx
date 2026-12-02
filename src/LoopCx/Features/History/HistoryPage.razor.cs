@@ -15,9 +15,12 @@ public partial class HistoryPage
     [Parameter] public EventCallback<Guid> OnHealthSettings { get; set; }
     [Parameter] public Guid? InitialRun { get; set; }
     [Parameter] public bool InitialDetails { get; set; }
+    [Parameter] public bool FinishResult { get; set; }
     [Parameter] public bool ReturnToFinish { get; set; }
     [Parameter] public EventCallback OnBackToFinish { get; set; }
-    private static bool IsMotionDetail(string? destination) => destination is "details" or "splits" or "zones";
+    private bool FinishResultHome => FinishResult && detailDestination is null && sharingRun is null;
+
+    private static bool IsMotionDetail(string? destination) => destination is "details" or "splits";
     private bool HasMotionDestination => !ghostOpen
         && (sharingRun is not null || detailDestination is null or "route"
             || (detail is not null || ghostResult is not null) && IsMotionDetail(detailDestination));
@@ -33,7 +36,7 @@ public partial class HistoryPage
     private string BackLabel => sharingRun is not null ? "Back" : detailDestination switch
     {
         "details" => "Back to run",
-        not null => "Run details",
+        not null => ghostResult is null ? "Back to run" : "Run details",
         _ when FinishOrigin => "Back to finish",
         _ => SelectedRunId is not null || partial is not null ? "History" : "Training"
     };
@@ -92,16 +95,16 @@ public partial class HistoryPage
         "splits" when detail?.Measurements.SplitPolicy?.Basis == SplitBasis.Intervals => "Intervals",
         "splits" => "Splits & phases",
         "route" => "Recorded route",
-        _ => "Time in zones"
+        _ => "Saved run"
     };
 
     private void ShowDetailDestination(string destination)
     {
         var available = destination switch
         {
-            "details" => detail is not null || ghostResult is { Status: not "interrupted" },
+            "details" => ghostResult is { Status: not "interrupted" },
             "route" => detail is not null || partial?.SavedLocally is not null,
-            "splits" or "zones" => detail is not null,
+            "splits" => detail is not null,
             _ => false
         };
         if (busy || !available) return;
@@ -188,13 +191,21 @@ public partial class HistoryPage
     protected override async Task OnInitializedAsync()
     {
         HealthConnectSettings.Changed += RefreshHealthConnect;
-        await ShowList();
+        if (!FinishResult)
+        {
+            await ShowList();
+        }
+
         if (InitialRun is { } id && !disposed)
         {
             await Open(id);
             if (InitialDetails && !disposed)
             {
-                ShowDetailDestination("details");
+                if (ghostResult is not null)
+                {
+                    ShowDetailDestination("details");
+                }
+
                 showExportSharing = true;
                 if (detail?.Summary.ExportLabel is "Pending" or "Action required") focusPending = "history-health-settings";
             }
@@ -418,7 +429,10 @@ public partial class HistoryPage
         routeReturnHeadingOnly = false;
         sharingGhost = ghostResult is not null;
         sharingRun = selected;
-        if (detailDestination == "details") showExportSharing = true;
+        if (detail is not null || detailDestination == "details")
+        {
+            showExportSharing = true;
+        }
         shareMessage = null;
         error = null;
         focusPending = "history-heading";
@@ -499,7 +513,7 @@ public partial class HistoryPage
                 motionVisit++;
                 _ = LeaveMotionDestination();
             }
-            detailDestination = destination == "details" || partial is not null ? null : "details";
+            detailDestination = destination == "details" || ghostResult is null ? null : "details";
             focusPending = "history-" + destination;
             await InvokeAsync(StateHasChanged);
             return;
@@ -523,6 +537,12 @@ public partial class HistoryPage
             await ShowList(interrupted);
             return;
         }
+        if (FinishResult)
+        {
+            await OnTraining.InvokeAsync();
+            return;
+        }
+
         if (FinishOrigin)
         {
             var exit = LeaveMotionDestination();
