@@ -111,7 +111,7 @@ def dismiss_location_notice(root, name, xml):
     return True
 
 
-def capture(name, expected, heading_min_height=0):
+def capture(name, expected, heading_min_height=0, require=lambda root: True):
     xml = ""
     capture_errors = 0
     for _ in range(40):
@@ -129,7 +129,8 @@ def capture(name, expected, heading_min_height=0):
             continue
         if dismiss_location_notice(root, name, xml):
             continue
-        if any(expected in (n.get("text", "") + n.get("content-desc", "")) for n in root.iter("node")) and heading_height(root, "Manually paused") >= heading_min_height:
+        if (any(expected in (n.get("text", "") + n.get("content-desc", "")) for n in root.iter("node"))
+                and heading_height(root, "Manually paused") >= heading_min_height and require(root)):
             (OUT / (name + ".xml")).write_text(xml + "\n", encoding="utf-8")
             (OUT / (name + ".png")).write_bytes(adb("exec-out", "screencap", "-p", binary=True))
             report["states"].append(name)
@@ -221,6 +222,12 @@ def reachable_text(name, text):
                 str(screen_width//2), str(int(screen_height*0.3)), "400")
 
     raise AssertionError("Text not reachable after bounded scrolling: " + text)
+
+
+def selected_zone_scope(root, label):
+    return any(node.get("package") == PACKAGE and node.get("clickable") == "true"
+               and node.get("selected") == "true" and label in (node.get("text"), node.get("content-desc"))
+               for node in root.iter("node"))
 
 
 def heading_height(root, text):
@@ -315,7 +322,12 @@ try:
     reachable_text("stored-first-interval", "Interval 1")
     button(reachable_button("stored-c1-close-interval-values", "Interval values"), "Interval values", tap=True)
     button(reachable_button("stored-c1-zones", "Time in zones"), "Time in zones", tap=True)
-    reachable_text("stored-c1-zone-coverage", "Heart-rate coverage")
+    # UIAutomator exposes the focusable tabpanel as a leaf on this WebView. The
+    # screenshots retain the rendered coverage and the scope controls prove expansion.
+    main_zone_scope = reachable_button("stored-c1-zone-main", "Main set")
+    assert selected_zone_scope(main_zone_scope, "Main set"), "Main zone scope must be selected on disclosure"
+    button(reachable_button("stored-c1-zone-whole", "Whole run"), "Whole run", tap=True)
+    capture("stored-c1-zone-whole-selected", "Whole run", require=lambda root: selected_zone_scope(root, "Whole run"))
     button(reachable_button("stored-c1-close-zones", "Time in zones"), "Time in zones", tap=True)
     button(reachable_button("stored-c1-plan", "Workout plan"), "Workout plan", tap=True)
     reachable_text("stored-c1-detail", "Workout source")
