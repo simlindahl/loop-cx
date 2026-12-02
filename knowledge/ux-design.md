@@ -95,6 +95,19 @@ The saved Core result keeps the existing save-route action for eligible Core sou
 
 Use the [ESSENS result acceptance](#essens-experience-revision-6) for confirmed Core and [native after-run acceptance](delivery-acceptance.md#after-run-native-acceptance) for device verification.
 
+### Saved-run readability revision 7
+
+The [revision 7 decision](../design/decision.md#saved-run-readability-revision-7-approval) applies to the time- and distance-based Core split view and the inline Time in zones disclosure. Other saved-run paths use [revision 6](#essens-experience-revision-6).
+
+- **Splits & phases.** Retain the recorded split policy and split order. Present active time, measured distance, average pace and average heart rate together in each split card. Show applicable partial or missing GPS coverage immediately below those values within the same card. A supported partial pace shows `Partial GPS` and the exact measured and active times. When all the recorded active time lacks known GPS coverage, identify the unavailable pace and show the applicable coverage. Preserve other recorded measurements and the existing recorded phase details. No new disclosure is required to read split coverage.
+- **Time in zones.** One opening still shows coverage, the supported proportional distribution and the exact recorded values for the selected scope. Use matching visual markers for each zone in the track and the corresponding row. Use a distinct outlined marker for known heart rate outside frozen zones and hatching for time without heart rate. Keep textual labels, frozen BPM bounds where available, and exact durations. Main set and Whole run update the chart and values together in place. Zero durations do not produce chart segments. Preserve the existing all-unknown, incompatible and inconsistent data behavior.
+
+Acceptance for [#145](https://github.com/simlindahl/loop-cx/issues/145):
+
+1. Open a time-based stored run and select Splits & phases. A 3:00 split with 0.500 km and 2:58 known GPS shows 5:56 min/km and `Partial GPS · 2:58 of 3:00 measured` together. A fully measured split has no partial qualifier. A split without known GPS reports unavailable pace while retaining independently supported heart rate. Verify the same presentation for distance-based and final partial splits.
+2. Open Time in zones. Identify each segment with its exact duration using matching markers and text. Switch from Main set to Whole run for a run with different recorded scopes and verify each track matches its own exact rows. Check all-unknown and unsupported distributions, and keep outside-zone time distinct from missing pulse.
+3. At standard and 200% Android text sizes, verify that values retain their labels and stay within the viewport, with readable wrapping and a meaningful TalkBack order. Check back navigation and scope focus without adding actions.
+
 ### Workout visualizations
 
 The [approved visualization study](../design/mockups/workout-visualizations/index.html) provides phase progress and interval-chart conventions. The Core countdown stays primary. Run details shows native determinate progress for the timed phase's actual active time against its effective duration. It stays fixed on pause, reflects an approved extension or automatic pause correction, and restarts from the next phase's actual active time. An open-ended Race has no denominator and shows no progress track. The track is display-only, follows service state and requires no animation timer or persisted field. Within the brief live pace grace, identify the displayed value as Last reading.

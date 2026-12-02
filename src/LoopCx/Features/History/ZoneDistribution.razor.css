@@ -1,42 +1,88 @@
 .zone-track {
     display: flex;
-    height: .65rem;
+    height: .75rem;
     margin-block: .75rem;
     overflow: hidden;
-    border-radius: 1rem;
-    background: var(--cx-line);
+    border-radius: .15rem;
+    background: var(--cx-bg);
 }
 
 .zone-track span {
-    box-sizing: border-box;
     flex: 0 0 var(--portion);
-    border-inline-end: 1px solid var(--cx-bg);
+    box-shadow: inset -1px 0 var(--cx-bg);
 }
 
 .zone-track span:last-child {
-    border-inline-end: 0;
+    box-shadow: none;
 }
 
-.zone-1 { background: #777; }
-.zone-2 { background: #d8d8d8; }
-.zone-3 { background: #b1b1b1; }
-.zone-4 { background: #929292; }
-.zone-5 { background: #888; }
-.unclassified { background: #999; }
+.zone-1 {
+    background: #555;
+}
+
+.zone-2 {
+    background: #737373;
+}
+
+.zone-3 {
+    background: #969696;
+}
+
+.zone-4 {
+    background: #bcbcbc;
+}
+
+.zone-5 {
+    background: #e2e2e2;
+}
+
+.zone-track span.unclassified,
+.zone-rows .unclassified {
+    background: var(--cx-bg);
+    box-shadow: inset 0 0 0 1px var(--cx-muted);
+}
 
 .unknown {
-    background: repeating-linear-gradient(135deg, #adadad 0 1px, #505050 1px 4px);
+    background: repeating-linear-gradient(135deg, #aeaeae 0 1px, #505050 1px 4px);
 }
 
-.zone-key {
-    display: flex;
-    align-items: center;
-    gap: .45em;
+.zone-rows {
+    margin: 0;
+}
+
+.zone-rows > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+    gap: 4px 8px;
+    padding-block: 8px;
+    border-block-end: 1px solid var(--cx-line);
+}
+
+.zone-rows > div:last-child {
+    border-block-end: 0;
+}
+
+.zone-rows dt {
+    display: grid;
+    grid-template-columns: .75em minmax(0, 1fr);
+    gap: .38em;
+}
+
+.zone-rows small {
+    display: block;
     color: var(--cx-muted);
 }
 
-.zone-key span {
-    flex: 0 0 .85em;
-    height: .65em;
-    border-radius: .15em;
+.zone-rows dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+    overflow-wrap: anywhere;
+}
+
+.marker {
+    width: .68em;
+    height: .68em;
+    margin-block-start: .27em;
+    border-radius: 2px;
 }

@@ -39,29 +39,3 @@ summary:focus-visible {
     background: var(--cx-surface);
     overflow-wrap: anywhere;
 }
-
-.zone-panel table {
-    width: 100%;
-    table-layout: fixed;
-    border-collapse: collapse;
-}
-
-.zone-panel caption {
-    text-align: start;
-    color: var(--cx-muted);
-}
-
-.zone-panel th,
-.zone-panel td {
-    padding: 4px 2px;
-    text-align: start;
-    border-block-end: 1px solid var(--cx-line);
-}
-
-.zone-panel dt {
-    color: var(--cx-muted);
-}
-
-.zone-panel dd {
-    margin: 0 0 8px;
-}

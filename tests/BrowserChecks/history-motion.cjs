@@ -438,16 +438,27 @@ const path = require('path');
             checks.push(`Keyboard opens and closes ${caption} at 200% with summary focus`);
         }
         const layoutSource = fs.readFileSync(path.join(__dirname, '../../src/LoopCx/wwwroot/js/history-layout.js'), 'utf8');
-        await page.evaluate(async encoded => {
+        const layouts = await page.evaluate(async encoded => {
             const layout = await import('data:text/javascript;base64,' + encoded);
             const main = document.querySelector('main');
+            main.style.width = '328px';
+            main.style.fontSize = '16px';
             main.innerHTML = '<div role="tablist" data-zone-tabs><button role="tab">Main set</button><button role="tab" tabindex="-1">Whole run</button></div>';
             for (const tab of main.querySelectorAll('button')) {
                 tab.addEventListener('click', () => main.dataset.selectedScope = tab.textContent);
             }
             layout.observe(main, 'saved-zones-test');
+            const normal = main.dataset.measurementLayout;
+            main.style.fontSize = '32px';
+            document.dispatchEvent(new Event('visibilitychange'));
+            const large = main.dataset.measurementLayout;
             main.querySelector('button').focus();
+            return [normal, large];
         }, Buffer.from(layoutSource, 'utf8').toString('base64'));
+        if (layouts[0] !== 'grid' || layouts[1] !== 'stack') {
+            throw new Error('Saved split metrics stack when rendered text doubles without a viewport resize');
+        }
+        checks.push('Saved split metrics use actual rendered font size to reflow');
         for (const [key, scope] of [['ArrowRight', 'Whole run'], ['ArrowRight', 'Main set'], ['End', 'Whole run'], ['Home', 'Main set']]) {
             await page.keyboard.press(key);
             if (!(await page.locator('main').evaluate((main, scope) => main.dataset.selectedScope === scope
@@ -456,6 +467,21 @@ const path = require('path');
             }
             checks.push('Keyboard moves and activates the saved zone scope: ' + key);
         }
+        await page.addStyleTag({ path: path.join(__dirname, '../../src/LoopCx/Features/History/ZoneDistribution.razor.css') });
+        const outsideOutline = await page.locator('main').evaluate(main => {
+            main.style.setProperty('--cx-bg', '#111');
+            main.style.setProperty('--cx-muted', '#aaa');
+            main.innerHTML = `<div class="zone-track"><span class="zone-2" style="--portion:75%"></span><span class="unclassified" style="--portion:25%"></span></div>
+                <div class="zone-track"><span class="unclassified" style="--portion:100%"></span></div>
+                <dl class="zone-rows"><div><dt><span class="marker unclassified"></span>Outside frozen zones</dt><dd>5:00</dd></div></dl>`;
+            const marker = getComputedStyle(main.querySelector('.marker')).boxShadow;
+            return marker !== 'none' && [...main.querySelectorAll('.zone-track .unclassified')]
+                .every(segment => getComputedStyle(segment).boxShadow === marker);
+        });
+        if (!outsideOutline) {
+            throw new Error('Final and whole-chart outside-zone segments preserve the row marker outline');
+        }
+        checks.push('Final and whole-chart outside-zone segments preserve the row marker outline');
         const output = path.join(__dirname, '../../design/mockups/qa');
         fs.mkdirSync(output, { recursive: true });
         const report = { scope: 'Actual shared runtime module in representative History and live Core DOM; not Razor routing, Android, TalkBack, frame pacing or battery acceptance', passed: checks.length, checks };
