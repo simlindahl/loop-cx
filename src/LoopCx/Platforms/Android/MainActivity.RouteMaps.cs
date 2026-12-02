@@ -14,8 +14,6 @@ public sealed partial class MainActivity
     private bool routeMapLive;
     private bool resumeNeedsPlacement;
 
-    internal global::Android.Webkit.WebView? RouteMapWebView { get; set; }
-
     internal bool PositionHistoryMap(Guid owner, RouteMapViewport viewport, HistoryRouteGeometry geometry,
         Action<RouteMapStatus> report)
     {
@@ -130,7 +128,7 @@ public sealed partial class MainActivity
 
         try
         {
-            RouteMapWebView?.EvaluateJavascript("window.dispatchEvent(new Event('loop-history-map-resume'));", null);
+            AppWebView?.EvaluateJavascript("window.dispatchEvent(new Event('loop-history-map-resume'));", null);
         }
         catch (Java.Lang.RuntimeException)
         {
@@ -146,6 +144,15 @@ public sealed partial class MainActivity
 
     protected override void OnPause()
     {
+        try
+        {
+            AppWebView?.EvaluateJavascript("window.dispatchEvent(new Event('loop-activity-pause'));", null);
+        }
+        catch (Exception error) when (error is Java.Lang.RuntimeException or ObjectDisposedException)
+        {
+            // The WebView can already be detached when Android pauses the Activity.
+        }
+
         routeMapForeground = false;
 
         if (routeMapLive)

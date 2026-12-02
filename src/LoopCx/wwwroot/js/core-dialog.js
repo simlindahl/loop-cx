@@ -42,7 +42,8 @@ function listenForMotion() {
     if (listening) return;
     motionPreference.addEventListener('change', mediaMotionChanged);
     document.addEventListener('visibilitychange', liveVisibilityChanged);
-    document.addEventListener('toggle', toggleHistoryDisclosure, true);
+    document.addEventListener('toggle', toggleDisclosure, true);
+    window.addEventListener('loop-activity-pause', cancelLiveDisclosure);
     window.addEventListener('pagehide', livePageHidden);
     listening = true;
 }
@@ -117,11 +118,11 @@ function effect(node, frames, duration, delay = 0) {
     animation.finished.then(release, release);
     return animation;
 }
-function toggleHistoryDisclosure(event) {
+function toggleDisclosure(event) {
     const details = event.target;
-    if (!details.matches?.('details[data-history-disclosure]')) return;
+    if (!details.matches?.('details:is([data-history-disclosure], [data-motion-disclosure])')) return;
 
-    const panel = details.querySelector(':scope > [data-history-disclosure-content]');
+    const panel = details.querySelector(':scope > :is([data-history-disclosure-content], [data-motion-disclosure-content])');
     if (!panel) return;
 
     nodeEffects.get(panel)?.cancel();
@@ -134,6 +135,11 @@ function toggleHistoryDisclosure(event) {
         { blockSize: '0px', opacity: 0, overflow: 'hidden' },
         { blockSize: `${height}px`, opacity: 1, overflow: 'hidden' }
     ], 220);
+}
+
+function cancelLiveDisclosure() {
+    const panel = document.querySelector('details[data-motion-disclosure][open] > [data-motion-disclosure-content]');
+    if (panel) nodeEffects.get(panel)?.cancel();
 }
 
 function enter(node, duration = 220, delay = 0) {
@@ -247,7 +253,8 @@ export function dispose() {
     clearMotion();
     motionPreference.removeEventListener('change', mediaMotionChanged);
     document.removeEventListener('visibilitychange', liveVisibilityChanged);
-    document.removeEventListener('toggle', toggleHistoryDisclosure, true);
+    document.removeEventListener('toggle', toggleDisclosure, true);
+    window.removeEventListener('loop-activity-pause', cancelLiveDisclosure);
     window.removeEventListener('pagehide', livePageHidden);
     listening = false;
     systemMotion = undefined;

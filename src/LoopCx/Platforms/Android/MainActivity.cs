@@ -11,6 +11,8 @@ public sealed partial class MainActivity : MauiAppCompatActivity
 {
     private AndroidMotionPreference? motionPreference;
 
+    internal global::Android.Webkit.WebView? AppWebView { get; set; }
+
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
@@ -40,7 +42,7 @@ public sealed partial class MainActivity : MauiAppCompatActivity
     protected override void OnDestroy()
     {
         CloseRouteMap();
-        RouteMapWebView = null;
+        AppWebView = null;
         CancelHeartRateSelection();
         CompleteHealthWrite();
         motionPreference?.Stop();
