@@ -242,3 +242,9 @@ Simon approved local implementation of the [after-run study](mockups/after-run/i
 ## Workout visualizations approval
 
 Simon approved local implementation of the [workout visualization study](mockups/workout-visualizations/index.html) on 30 November 2026. The reviewed HTML SHA-256 is `5f6cff67af589c231de4bb01336a0906b2cd022409966605d1ec867d5d962258`. The repository copy removes one trailing space in the embedded font licence (SHA-256 `badfb942727650911d3156592b4810205f5d5436faa1f12ff56fc5c5aa22b628`). Approval covers the current-phase progress track, saved interval pace comparison and recorded heart-rate zone track. The reviewed source contains synthetic values and visual comparison controls; the [UX specification](../knowledge/ux-design.md#workout-visualizations) governs runtime behavior.
+
+## ESSENS experience revision 6 approval
+
+On 2 December 2026 Simon approved implementation of the revision 6 study under [#143](https://github.com/simlindahl/loop-cx/issues/143). The reviewed standalone HTML SHA-256 is `96aed4b05d6ec79a71ad6c622e35e3b8f69f2810e31d272e600b51605f404667`. The independent requirements and browser checks apply to that synthetic design study. [The ESSENS experience specification](../knowledge/ux-design.md#essens-experience-revision-6) owns the runtime acceptance.
+
+This approval covers the compact Training hierarchy, visible whole-run and current-split figures during Core, fresh live heart rate with the approved pulse effect, and a single scrollable confirmed Core result with inline interval pace, interval heart rate and zone distribution. It supersedes the earlier Core presentation requirements where they differ. The standalone study controls, synthetic measurements and navigation shortcuts are review aids. Approved workout, storage, sensor validity, Ghost, Settings and Android integration contracts continue to apply.
