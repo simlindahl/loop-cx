@@ -181,7 +181,7 @@ Verify each summary with touch and keyboard, including rapid toggles, retained f
 
 Apply approved study 04 to the existing [live Core Run details](#focused-run-layout). Opening reveals its content once with the shared 220 ms vertical expansion and fade. The native summary remains the focus target with a 48 dp hit area. Native collapse hides the content immediately and cancels an active reveal.
 
-Acceptance: open Run details during a timed Core run, then let its measurements refresh and pause the same run. The content stays open with current values and no new reveal or focus movement. Close it while revealing and the content hides immediately. At 200% text, the summary and open content remain reachable in reading order. Opening with reduced motion shows the content immediately. Backgrounding cancels any in-flight reveal and returning to the same open disclosure does not restart it.
+Acceptance: open Run details during a timed Core run, then let its measurements refresh and pause the same run. The content stays open with current values and no new reveal or focus movement. Close it while revealing and the content hides immediately. At 200% text, the summary and open content remain reachable in reading order. The reveal includes the final content row by its end and the expanded panel does not jump when it settles. Opening with reduced motion shows the content immediately. Backgrounding cancels any in-flight reveal and returning to the same open disclosure does not restart it.
 
 ### Work values delivery boundary
 

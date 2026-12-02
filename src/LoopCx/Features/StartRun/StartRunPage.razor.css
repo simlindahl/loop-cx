@@ -270,6 +270,10 @@ th, td {
     margin-top: 1rem;
 }
 
+.core-disclosure[data-motion-disclosure] > [data-motion-disclosure-content] {
+    display: flow-root;
+}
+
 .order-controls button {
     --cx-button-bg: transparent;
     --cx-button-border: transparent;

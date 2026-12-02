@@ -7,6 +7,7 @@ const path = require('path');
     try {
         const page = await browser.newPage({ viewport: { width: 390, height: 900 } });
         await page.setContent('<main data-motion-surface="training"><h2 id="start-heading" tabindex="-1" data-motion-group>Training</h2><section data-motion-group>Core</section></main>');
+        await page.addStyleTag({ path: path.join(__dirname, '../../src/LoopCx/Features/StartRun/StartRunPage.razor.css') });
         const source = fs.readFileSync(path.join(__dirname, '../../src/LoopCx/wwwroot/js/core-dialog.js'), 'utf8');
         await page.evaluate(async source => {
             window.motion = await import('data:text/javascript;base64,' + source);
@@ -323,7 +324,13 @@ const path = require('path');
             check('Unrelated disclosure uses only native behavior', other.open && other.lastElementChild.getAnimations().length === 0);
 
             const liveRun = document.createElement('section');
-            liveRun.innerHTML = '<details data-motion-disclosure><summary style="min-height:48px">Run details</summary><div data-motion-disclosure-content><p>Live pace</p><button>Details action</button></div></details>';
+            liveRun.style.fontSize = '200%';
+            liveRun.innerHTML = `<details class="core-disclosure" data-motion-disclosure>
+                <summary>Run details</summary>
+                <div data-motion-disclosure-content>
+                    <p>Live pace</p><p><button>Details action</button></p>
+                </div>
+            </details>`;
             main.append(liveRun);
             const liveDetails = liveRun.querySelector('details');
             const liveSummary = liveDetails.firstElementChild;
@@ -342,6 +349,26 @@ const path = require('path');
             livePanel.querySelector('button').focus();
             check('Live collapse cancels reveal and the hidden content cannot take focus', !liveDetails.open
                 && liveReveal.playState === 'idle' && document.activeElement === liveSummary);
+            await toggle(liveDetails);
+            const geometry = () => {
+                const summaryBottom = liveSummary.getBoundingClientRect().bottom;
+                const panelRect = livePanel.getBoundingClientRect();
+                return {
+                    top: panelRect.top - summaryBottom,
+                    bottom: panelRect.bottom - summaryBottom,
+                    lastRow: livePanel.lastElementChild.getBoundingClientRect().bottom - summaryBottom
+                };
+            };
+            const geometryReveal = livePanel.getAnimations()[0];
+            geometryReveal.pause();
+            geometryReveal.currentTime = geometryReveal.effect.getTiming().duration - 0.1;
+            const nearEnd = geometry();
+            geometryReveal.finish();
+            const settled = geometry();
+            check('At 200% the final live row is visible at reveal completion and the panel edges settle without a jump',
+                nearEnd.lastRow <= nearEnd.bottom + 1
+                && Math.abs(nearEnd.top - settled.top) < 1 && Math.abs(nearEnd.bottom - settled.bottom) < 1);
+            await toggle(liveDetails);
             await toggle(liveDetails);
             Object.defineProperty(document, 'hidden', { value: true, configurable: true });
             document.dispatchEvent(new Event('visibilitychange'));
