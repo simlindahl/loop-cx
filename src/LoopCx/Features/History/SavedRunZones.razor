@@ -7,10 +7,10 @@
             <button type="button" id="saved-zone-whole-tab" role="tab" aria-selected="@(whole ? "true" : "false")" aria-controls="saved-zone-whole"
                 tabindex="@(whole ? 0 : -1)" @onclick="() => whole = true">Whole run</button>
         </div>
-        <section class="zone-panel" id="saved-zone-main" role="tabpanel" tabindex="0" aria-labelledby="saved-zone-main-tab" hidden="@whole">
+        <section class="zone-panel" id="saved-zone-main" role="tabpanel" aria-labelledby="saved-zone-main-tab" hidden="@whole">
             @Distribution(Measurements.Main)
         </section>
-        <section class="zone-panel" id="saved-zone-whole" role="tabpanel" tabindex="0" aria-labelledby="saved-zone-whole-tab" hidden="@(!whole)">
+        <section class="zone-panel" id="saved-zone-whole" role="tabpanel" aria-labelledby="saved-zone-whole-tab" hidden="@(!whole)">
             @Distribution(Measurements.Whole)
         </section>
     </div>
