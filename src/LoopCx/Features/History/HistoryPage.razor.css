@@ -138,7 +138,7 @@ caption {
     padding-block: 12px;
 }
 
-.split-cards, .phase-cards {
+.phase-cards {
     display: none;
 }
 
@@ -172,17 +172,14 @@ caption {
     display: block;
 }
 
-.history-content[data-split-layout="cards"] .split-table,
 .history-content[data-split-layout="cards"] .phase-table {
     display: none;
 }
 
-.history-content[data-split-layout="cards"] .split-cards,
 .history-content[data-split-layout="cards"] .phase-cards {
     display: block;
 }
 
-.history-content[data-split-layout="cards"] .split-cards section,
 .history-content[data-split-layout="cards"] .phase-cards section {
     border-bottom: 1px solid var(--cx-line);
     padding-block: 18px;
@@ -200,4 +197,85 @@ caption {
 .saved-top p {
     margin: 0;
     color: var(--cx-muted);
+}
+
+.saved-split-cards {
+    display: grid;
+    gap: 8px;
+}
+
+.saved-split-card {
+    padding: 12px;
+    border-radius: 8px;
+    background: var(--cx-surface);
+}
+
+.saved-split-card h4,
+.saved-phase-cards h4 {
+    margin: 0 0 8px;
+}
+
+.saved-split-card .split-metrics,
+.saved-phase-cards .split-metrics {
+    margin: 0;
+    gap: 8px;
+}
+
+.saved-split-card .split-metrics > div,
+.saved-phase-cards .split-metrics > div {
+    padding: 0;
+    border: 0;
+}
+
+.saved-split-card dt,
+.saved-phase-cards dt,
+.split-coverage {
+    color: var(--cx-muted);
+}
+
+.saved-split-card dd,
+.saved-phase-cards dd {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+
+.metric-unit {
+    display: inline;
+    font-size: .85em;
+    font-weight: 400;
+    white-space: nowrap;
+}
+
+.split-coverage {
+    margin: 8px 0 0;
+    padding-block-start: 8px;
+    border-block-start: 1px solid var(--cx-line);
+}
+
+.split-coverage strong {
+    color: var(--cx-text);
+}
+
+.saved-phase-cards section {
+    margin-block: 8px;
+    padding: 8px 12px;
+    border-inline-start: 1px solid var(--cx-line);
+}
+
+@container (min-width: 27rem) {
+    .saved-split-card .split-metrics {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+.history-content[data-measurement-layout="stack"] .saved-split-card .split-metrics {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.history-content[data-measurement-layout="stack"] .saved-split-card .split-metrics > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 4px 8px;
 }

@@ -330,12 +330,12 @@ try:
     reachable_text("stored-first-interval", "Interval 1")
     button(reachable_button("stored-c1-close-interval-values", "Interval values"), "Interval values", tap=True)
     button(reachable_button("stored-c1-zones", "Time in zones"), "Time in zones", tap=True)
-    # UIAutomator exposes the focusable tabpanel as a leaf on this WebView. The
-    # screenshots retain the rendered coverage and the scope controls prove expansion.
     main_zone_scope = reachable_button("stored-c1-zone-main", "Main set")
     assert selected_zone_scope(main_zone_scope, "Main set"), "Main zone scope must be selected on disclosure"
+    reachable_text("stored-c1-zone-main-coverage", "0:00 of 23:00 active")
     button(reachable_button("stored-c1-zone-whole", "Whole run"), "Whole run", tap=True)
     capture("stored-c1-zone-whole-selected", "Whole run", require=lambda root: selected_zone_scope(root, "Whole run"))
+    reachable_text("stored-c1-zone-whole-coverage", "0:00 of 30:00 active")
     button(reachable_button("stored-c1-close-zones", "Time in zones"), "Time in zones", tap=True)
     button(reachable_button("stored-c1-plan", "Workout plan"), "Workout plan", tap=True)
     reachable_text("stored-c1-detail", "Workout source")

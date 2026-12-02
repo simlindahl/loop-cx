@@ -438,16 +438,27 @@ const path = require('path');
             checks.push(`Keyboard opens and closes ${caption} at 200% with summary focus`);
         }
         const layoutSource = fs.readFileSync(path.join(__dirname, '../../src/LoopCx/wwwroot/js/history-layout.js'), 'utf8');
-        await page.evaluate(async encoded => {
+        const layouts = await page.evaluate(async encoded => {
             const layout = await import('data:text/javascript;base64,' + encoded);
             const main = document.querySelector('main');
+            main.style.width = '328px';
+            main.style.fontSize = '16px';
             main.innerHTML = '<div role="tablist" data-zone-tabs><button role="tab">Main set</button><button role="tab" tabindex="-1">Whole run</button></div>';
             for (const tab of main.querySelectorAll('button')) {
                 tab.addEventListener('click', () => main.dataset.selectedScope = tab.textContent);
             }
             layout.observe(main, 'saved-zones-test');
+            const normal = main.dataset.measurementLayout;
+            main.style.fontSize = '32px';
+            document.dispatchEvent(new Event('visibilitychange'));
+            const large = main.dataset.measurementLayout;
             main.querySelector('button').focus();
+            return [normal, large];
         }, Buffer.from(layoutSource, 'utf8').toString('base64'));
+        if (layouts[0] !== 'grid' || layouts[1] !== 'stack') {
+            throw new Error('Saved split metrics stack when rendered text doubles without a viewport resize');
+        }
+        checks.push('Saved split metrics use actual rendered font size to reflow');
         for (const [key, scope] of [['ArrowRight', 'Whole run'], ['ArrowRight', 'Main set'], ['End', 'Whole run'], ['Home', 'Main set']]) {
             await page.keyboard.press(key);
             if (!(await page.locator('main').evaluate((main, scope) => main.dataset.selectedScope === scope

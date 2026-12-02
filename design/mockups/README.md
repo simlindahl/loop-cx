@@ -20,6 +20,10 @@ These portable references supersede the matching older detailed gallery states, 
 
 The [stored History detail reference](history-details/index.html) and [scope notes](history-details/README.md) preserve the explicitly approved r4 Splits & phases, Time in zones and Route layouts, including Main/Whole, unknowns, large text and map failure/gap/legacy states. See the [source-bound decision](../decision.md#history-details-r4-approval). These destinations supersede matching preliminary gallery details; wider gallery states remain outside this approval. This is a synthetic offline visual reference, not native Google Maps or measurement acceptance.
 
+## Approved saved-run readability reference
+
+The [revision 7 study](saved-run-readability/index.html) governs time- and distance-based Core split presentation and zone markers in the existing inline Time in zones disclosure. See the [approval and reviewed source identity](../decision.md#saved-run-readability-revision-7-approval) and the [Android acceptance examples](../../knowledge/ux-design.md#saved-run-readability-revision-7). The portable copy preserves the synthetic study and its original review label, with the contextual revision 6 link pointing to the repository decision.
+
 ## Approved live-measurements reference
 
 The [live-measurements study](live-metrics/index.html) is the approved visual direction under its [source-bound decision](../decision.md#live-measurement-motion-approval). Its [scope notes](live-metrics/decision-notes.md) distinguish selected heart/pace presentation from uncalibrated comparison and animation parameters. Only outside-phone review text is normalized to English; phone content and behavior are preserved. It uses synthetic values, existing local fonts and no sensors or storage. This does not establish native/physical acceptance or release the reader hold.

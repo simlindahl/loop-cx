@@ -17,6 +17,7 @@ export function observe(element, token) {
         const font = Number.parseFloat(getComputedStyle(element).fontSize);
         if (!(width > 0 && font > 0 && Number.isFinite(font))) return;
         element.dataset.splitLayout = width <= 21 * font ? 'cards' : 'table';
+        element.dataset.measurementLayout = width <= 12 * font ? 'stack' : 'grid';
     };
     const observer = new ResizeObserver(refresh);
     observer.observe(element);
@@ -35,6 +36,7 @@ export function dispose(token) {
     owner.element.removeEventListener('keydown', selectZoneTab);
     owners.delete(token);
     delete owner.element.dataset.splitLayout;
+    delete owner.element.dataset.measurementLayout;
 }
 
 function selectZoneTab(event) {

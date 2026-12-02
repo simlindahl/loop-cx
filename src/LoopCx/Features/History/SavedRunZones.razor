@@ -8,10 +8,10 @@
                 tabindex="@(whole ? 0 : -1)" @onclick="() => whole = true">Whole run</button>
         </div>
         <section class="zone-panel" id="saved-zone-main" role="tabpanel" aria-labelledby="saved-zone-main-tab" hidden="@whole">
-            @Distribution(Measurements.Main)
+            <ZoneDistribution Scope="Measurements.Main" />
         </section>
         <section class="zone-panel" id="saved-zone-whole" role="tabpanel" aria-labelledby="saved-zone-whole-tab" hidden="@(!whole)">
-            @Distribution(Measurements.Whole)
+            <ZoneDistribution Scope="Measurements.Whole" />
         </section>
     </div>
 </details>
@@ -20,33 +20,4 @@
     [Parameter, EditorRequired] public StoredMeasurementDetails Measurements { get; set; } = StoredMeasurementDetails.Unknown;
 
     private bool whole;
-
-    private static string Time(TimeSpan? value) =>
-        value is { } time ? $"{(long)time.TotalMinutes}:{time.Seconds:00}" : "Unavailable";
-
-    private RenderFragment Distribution(StoredZoneScope scope) => @<div>
-        <p>Heart-rate coverage <strong>@Time(scope.Known) of @Time(scope.Active) active</strong></p>
-        <ZoneDistribution Scope="scope" />
-        @if (scope.Zones.Count > 0)
-        {
-            <table>
-                <caption>Recorded time in frozen zones</caption>
-                <thead><tr><th scope="col">Zone</th><th scope="col">bpm</th><th scope="col">Time</th></tr></thead>
-                <tbody>
-                    @foreach (var zone in scope.Zones)
-                    {
-                        <tr><th scope="row">Zone @zone.Number</th><td>@zone.MinimumBpm–@zone.MaximumBpm</td><td>@Time(zone.Active)</td></tr>
-                    }
-                </tbody>
-            </table>
-        }
-        else
-        {
-            <p>Frozen heart-rate boundaries unavailable or not configured.</p>
-        }
-        <dl>
-            <div><dt>Known heart rate outside zones</dt><dd>@Time(scope.Outside)</dd></div>
-            <div><dt>No heart-rate data</dt><dd>@Time(scope.Unknown)</dd></div>
-        </dl>
-    </div>;
 }

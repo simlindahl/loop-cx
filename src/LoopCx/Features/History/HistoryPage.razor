@@ -263,28 +263,50 @@
         }
         else
         {
-            <p>Frozen recorded results. Final partial split included once; missing measurements are not zero.</p>
-            <table class="split-table">
-                <caption>Main-set splits · time min:sec · distance km · pace min/km · heart rate bpm</caption>
-                <thead><tr><th scope="col">Split</th><th scope="col">Time</th><th scope="col">km</th><th scope="col">Avg pace</th><th scope="col">Avg HR</th></tr></thead>
-                <tbody>@foreach (var split in splits)
-                {
-                    <tr><th scope="row">@SplitLabel(split)</th><td>@Time(split.Active)</td><td>@if (split.HasMeasuredDistance) { @Metres(split.Metres) } else { <span role="img" aria-label="Unavailable">—</span> }</td><td>@if (split.Pace is > 0 || split.PartialGpsPaceSecondsPerKilometre is > 0) { @SplitPace(split) } else { <span role="img" aria-label="Unavailable">—</span> }</td><td>@if (split.HeartRate is { } bpm) { @Number(bpm) } else { <span role="img" aria-label="Unavailable">—</span> }</td></tr>
-                }</tbody>
-            </table>
-            <p class="split-table">— Unavailable. Missing measurements are not zero.</p>
-            <details class="split-table"><summary>Split measurement coverage</summary>
-                @foreach (var split in splits) { <p>Split @SplitLabel(split) · @SplitCoverage(split)</p> }
-            </details>
-            <div class="split-cards">
+            <div class="saved-split-cards">
                 @foreach (var split in splits)
                 {
-                    <section><h4>Split @SplitLabel(split)</h4><dl class="split-metrics">
-                        <div><dt>Active · min:sec</dt><dd>@Time(split.Active)</dd></div>
-                        <div><dt>Distance · km</dt><dd>@(split.HasMeasuredDistance ? Metres(split.Metres) : "Unavailable")</dd></div>
-                        <div><dt>Pace · min/km</dt><dd>@SplitPace(split)</dd></div>
-                        <div><dt>Avg heart rate · bpm</dt><dd>@Number(split.HeartRate)</dd></div>
-                    </dl><p>@SplitCoverage(split)</p></section>
+                    var pace = split.Pace ?? split.PartialGpsPaceSecondsPerKilometre;
+                    var gpsLabel = SavedSplitGpsLabel(split);
+                    <section class="saved-split-card">
+                        <h4>Split @SplitLabel(split)</h4>
+                        <dl class="split-metrics">
+                            <div><dt>Active</dt><dd>@Time(split.Active)</dd></div>
+                            <div>
+                                <dt>Distance</dt>
+                                <dd>@if (split.HasMeasuredDistance) { @Metres(split.Metres) <small class="metric-unit">km</small> }
+                                    else { <span>Unavailable</span> }</dd>
+                            </div>
+                            <div>
+                                <dt>Pace</dt>
+                                <dd>@if (pace is > 0) { @PaceValue(pace) <small class="metric-unit">min/km</small> }
+                                    else { <span>Unavailable</span> }</dd>
+                            </div>
+                            <div>
+                                <dt>Avg HR</dt>
+                                <dd>@if (split.HeartRate is { } bpm) { @Number(bpm) <small class="metric-unit">bpm</small> }
+                                    else { <span>Unavailable</span> }</dd>
+                            </div>
+                        </dl>
+                        @if (gpsLabel is not null)
+                        {
+                            <p class="split-coverage">
+                                <strong>@gpsLabel</strong>
+                                @if (split.GpsKnown is { } gps && split.GpsUnknown is not null)
+                                {
+                                    <span> · @Time(gps) of @Time(split.Active) measured</span>
+                                }
+                            </p>
+                        }
+                        @if (split.HrKnown is not { } || split.HrUnknown is null)
+                        {
+                            <p class="split-coverage">Heart-rate coverage unavailable</p>
+                        }
+                        else if (split.HrUnknown > TimeSpan.Zero)
+                        {
+                            <p class="split-coverage">Heart-rate coverage · @Time(split.HrKnown) of @Time(split.Active) measured</p>
+                        }
+                    </section>
                 }
             </div>
         }
@@ -293,10 +315,20 @@
         @if (stored.Measurements.Phases is not { Count: > 0 } phases) { <p>Recorded phases unavailable.</p> }
         else
         {
-            <table class="phase-table"><caption>Recorded phases · min:sec</caption><thead><tr><th scope="col">Phase</th><th scope="col">Active</th><th scope="col">Elapsed</th></tr></thead>
-                <tbody>@foreach (var phase in phases) { <tr><th scope="row">@PhaseLabel(phase)</th><td>@Time(phase.Active)</td><td>@Time(phase.Elapsed)</td></tr> }</tbody>
-            </table>
-            <div class="phase-cards">
+            @if (intervalPolicy)
+            {
+                <table class="phase-table">
+                    <caption>Recorded phases · min:sec</caption>
+                    <thead><tr><th scope="col">Phase</th><th scope="col">Active</th><th scope="col">Elapsed</th></tr></thead>
+                    <tbody>
+                        @foreach (var phase in phases)
+                        {
+                            <tr><th scope="row">@PhaseLabel(phase)</th><td>@Time(phase.Active)</td><td>@Time(phase.Elapsed)</td></tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            <div class="@(intervalPolicy ? "phase-cards" : "saved-phase-cards")">
                 @foreach (var phase in phases)
                 {
                     <section><h4>@PhaseLabel(phase)</h4><dl class="split-metrics">

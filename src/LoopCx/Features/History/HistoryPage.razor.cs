@@ -154,6 +154,21 @@ public partial class HistoryPage
             : PaceValue(split.Pace);
     }
 
+    private static string? SavedSplitGpsLabel(StoredSplit split)
+    {
+        if (split.GpsKnown is not { } known || split.GpsUnknown is not { } unknown)
+        {
+            return "GPS coverage unavailable";
+        }
+
+        if (known == TimeSpan.Zero)
+        {
+            return "No usable GPS";
+        }
+
+        return unknown > TimeSpan.Zero ? "Partial GPS" : null;
+    }
+
     private static string MainPace(MeasuredStatistics? main)
     {
         return main?.PartialGpsPaceSecondsPerKilometre is { } partial

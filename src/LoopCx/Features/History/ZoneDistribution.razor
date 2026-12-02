@@ -1,23 +1,57 @@
 @using System.Globalization
 
-@if (Segments(Scope) is { Length: > 0 } segments)
-{
-    <div class="zone-track" aria-hidden="true">
-        @foreach (var segment in segments)
-        {
-            <span class="@segment.Kind" style="@($"--portion:{Width(segment.Time, Scope.Active!.Value)}")"></span>
-        }
-    </div>
-    @if (Scope.Unknown > TimeSpan.Zero)
-    {
-        <p class="zone-key"><span class="unknown" aria-hidden="true"></span> No heart-rate data</p>
-    }
+@{
+    var zones = Scope.Zones.OrderByDescending(zone => zone.Number).ToArray();
+    var segments = Segments(Scope, zones);
 }
+
+<div>
+    <p>Heart-rate coverage <strong>@Time(Scope.Known) of @Time(Scope.Active) active</strong></p>
+    @if (segments.Length > 0)
+    {
+        <div class="zone-track" aria-hidden="true">
+            @foreach (var segment in segments)
+            {
+                <span class="@segment.Kind" style="@($"--portion:{Width(segment.Time, Scope.Active!.Value)}")"></span>
+            }
+        </div>
+    }
+    @if (zones.Length == 0)
+    {
+        <p>Frozen heart-rate boundaries unavailable or not configured.</p>
+    }
+    <dl class="zone-rows">
+        @foreach (var zone in zones)
+        {
+            <div>
+                <dt>
+                    <span class="marker @MarkerClass(zone)" aria-hidden="true"></span>
+                    <span>Zone @zone.Number <small>@zone.MinimumBpm–@zone.MaximumBpm bpm</small></span>
+                </dt>
+                <dd>@Time(zone.Active)</dd>
+            </div>
+        }
+        <div>
+            <dt>
+                <span class="marker unclassified" aria-hidden="true"></span>
+                <span>Outside frozen zones <small>Known heart rate</small></span>
+            </dt>
+            <dd>@Time(Scope.Outside)</dd>
+        </div>
+        <div>
+            <dt>
+                <span class="marker unknown" aria-hidden="true"></span>
+                <span>No heart-rate data</span>
+            </dt>
+            <dd>@Time(Scope.Unknown)</dd>
+        </div>
+    </dl>
+</div>
 
 @code {
     [Parameter, EditorRequired] public StoredZoneScope Scope { get; set; } = StoredMeasurementDetails.Unknown.Whole;
 
-    private static (string Kind, TimeSpan Time)[] Segments(StoredZoneScope scope)
+    private static (string Kind, TimeSpan Time)[] Segments(StoredZoneScope scope, IReadOnlyList<StoredZone> zones)
     {
         if (scope.Active is not { Ticks: > 0 } active || scope.Known is not { Ticks: >= 0 } known
             || scope.Unknown is not { Ticks: >= 0 } unknown || (decimal)known.Ticks + unknown.Ticks != active.Ticks)
@@ -27,17 +61,22 @@
 
         if (known == TimeSpan.Zero) return [("unknown", unknown)];
 
-        if (scope.Zones.Count == 0 || scope.Outside is not { Ticks: >= 0 } outside
-            || scope.Zones.Any(zone => zone.Active is not { Ticks: >= 0 })
-            || scope.Zones.Sum(zone => (decimal)zone.Active!.Value.Ticks) + outside.Ticks != known.Ticks)
+        if (zones.Count == 0 || scope.Outside is not { Ticks: >= 0 } outside
+            || zones.Any(zone => zone.Active is not { Ticks: >= 0 })
+            || zones.Sum(zone => (decimal)zone.Active!.Value.Ticks) + outside.Ticks != known.Ticks)
         {
             return [];
         }
 
-        return [.. scope.Zones.Select(zone => (Kind: $"zone-{zone.Number}", Time: zone.Active!.Value))
+        return [.. zones.Select(zone => (Kind: MarkerClass(zone), Time: zone.Active!.Value))
             .Concat([(Kind: "unclassified", Time: outside), (Kind: "unknown", Time: unknown)])
             .Where(segment => segment.Time > TimeSpan.Zero)];
     }
+
+    private static string MarkerClass(StoredZone zone) => $"zone-{zone.Number}";
+
+    private static string Time(TimeSpan? value) =>
+        value is { } time ? $"{(long)time.TotalMinutes}:{time.Seconds:00}" : "Unavailable";
 
     private static string Width(TimeSpan time, TimeSpan active) =>
         ((decimal)time.Ticks / active.Ticks).ToString("0.######%", CultureInfo.InvariantCulture);
