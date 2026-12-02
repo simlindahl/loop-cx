@@ -145,10 +145,15 @@
                 </p>
                 @if (state.PhaseProgress is { } progress)
                 {
-                    <progress class="phase-progress" aria-label="Current phase elapsed"
-                        aria-valuetext="@($"{Clock((long)progress.Active.TotalSeconds)} of {Clock((long)progress.Duration.TotalSeconds)} active")"
-                        value="@progress.Active.TotalSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                        max="@progress.Duration.TotalSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)"></progress>
+                    <div class="phase-progress-track" data-paused="@(state.Paused ? "true" : "false")">
+                        <progress class="phase-progress" aria-label="Current phase elapsed"
+                            aria-valuetext="@($"{Clock((long)progress.Active.TotalSeconds)} of {Clock((long)progress.Duration.TotalSeconds)} active")"
+                            value="@progress.Active.TotalSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                            max="@progress.Duration.TotalSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)"></progress>
+                        <span @key="(state.Id, state.Phase, state.WorkRepetition, progress.Duration)"
+                            class="phase-progress-fill" aria-hidden="true"
+                            style="--phase-progress-ratio: @((progress.Active / progress.Duration).ToString(System.Globalization.CultureInfo.InvariantCulture));"></span>
+                    </div>
                 }
                 <div class="actions" aria-label="Workout controls">
                     <button type="button" class="primary" @onclick="TogglePause">@(state.Paused ? "Resume" : "Pause")</button>
