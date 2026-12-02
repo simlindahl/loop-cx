@@ -19,7 +19,11 @@ internal sealed class App : Application
 {
     protected override Window CreateWindow(IActivationState? activationState)
     {
-        var view = new BlazorWebView { HostPage = "wwwroot/index.html" };
+        var view = new BlazorWebView
+        {
+            HostPage = "wwwroot/index.html",
+            StartPath = LaunchWordmark.TakeStartPath()
+        };
         view.HandlerChanged += (_, _) =>
         {
             if (view.Handler?.PlatformView is global::Android.Webkit.WebView webView)

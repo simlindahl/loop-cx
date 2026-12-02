@@ -6,10 +6,22 @@
   <base href="/">
   <title>LOOP Cx</title>
   <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="wordmark.css">
+  <link rel="stylesheet" href="launch-wordmark.css">
   <link rel="stylesheet" href="LoopCx.styles.css">
 </head>
 <body>
   <div id="app"></div>
+  <div class="launch-wordmark" id="launch-wordmark" aria-hidden="true">
+    <div class="launch-lockup">
+      <img class="launch-mark" src="loop-mark.svg" alt="">
+      <strong class="launch-name">LOOP</strong>
+    </div>
+    <svg class="launch-actor" viewBox="0 0 108 108" focusable="false">
+      <path pathLength="1" d="M 37.29 51.05 C 43.84 46.46 50.39 41.88 56.95 37.29 C 62.38 33.48 69.86 34.80 73.66 40.23 C 77.46 45.67 76.14 53.14 70.71 56.95 C 64.16 61.54 57.61 66.12 51.05 70.71 C 45.62 74.52 38.14 73.20 34.34 67.77 C 30.54 62.33 31.86 54.86 37.29 51.05" />
+    </svg>
+  </div>
+  <script type="module" src="js/launch-wordmark.js"></script>
   <script src="_framework/blazor.webview.js" autostart="false"></script>
 </body>
 </html>

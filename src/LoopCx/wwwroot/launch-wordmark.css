@@ -1,0 +1,105 @@
+@property --loop-flight {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 0;
+}
+
+.launch-wordmark {
+    position: fixed;
+    z-index: 1;
+    inset: 0;
+    display: none;
+    place-items: center;
+    background: var(--cx-bg);
+    pointer-events: none;
+}
+
+#app:empty + .launch-wordmark,
+.launch-wordmark[data-phase="docking"] {
+    display: grid;
+}
+
+.launch-wordmark[data-phase="docking"] {
+    background: transparent;
+}
+
+.launch-wordmark[hidden] {
+    display: none;
+}
+
+[data-launch-docking] .app-header .app-wordmark {
+    opacity: 0;
+}
+
+.launch-lockup {
+    position: relative;
+    line-height: 1;
+}
+
+.launch-name {
+    display: block;
+    font-size: clamp(2.15rem, 8vw, 3.1rem);
+    font-weight: 700;
+    letter-spacing: -.05em;
+}
+
+.launch-mark,
+.launch-actor {
+    position: absolute;
+    width: 76px;
+    height: 76px;
+}
+
+.launch-mark {
+    right: 100%;
+    top: 50%;
+    margin-inline-end: 8px;
+    transform: translateY(-50%);
+}
+
+.launch-actor {
+    top: 0;
+    left: 0;
+    overflow: visible;
+    visibility: hidden;
+    translate: var(--icon-from-x) var(--icon-from-y);
+    scale: var(--icon-from-scale);
+    rotate: 35deg;
+}
+
+.launch-wordmark[data-phase] .launch-mark {
+    visibility: hidden;
+}
+
+.launch-wordmark[data-phase] .launch-actor {
+    visibility: visible;
+}
+
+.launch-actor path {
+    fill: none;
+    stroke: var(--cx-accent);
+    stroke-width: var(--stroke-from, 10px);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 1 1;
+}
+
+.launch-wordmark[data-phase="docking"] {
+    --arc: calc(4 * var(--loop-flight) * (1 - var(--loop-flight)));
+}
+
+.launch-wordmark[data-phase="docking"] .launch-name {
+    translate: calc(var(--word-x) * var(--loop-flight)) calc(var(--word-y) * var(--loop-flight));
+    scale: calc(1 + (var(--word-scale) - 1) * var(--loop-flight));
+}
+
+.launch-wordmark[data-phase="docking"] .launch-actor {
+    translate: calc(var(--icon-from-x) + var(--icon-x) * var(--loop-flight) - 12px * var(--arc))
+        calc(var(--icon-from-y) + var(--icon-y) * var(--loop-flight) - 24px * var(--arc));
+    scale: calc(var(--icon-from-scale) + (var(--icon-scale) - var(--icon-from-scale)) * var(--loop-flight));
+    rotate: calc(35deg * (1 - var(--loop-flight)));
+}
+
+.launch-wordmark[data-phase="docking"] .launch-actor path {
+    stroke-width: calc(var(--stroke-from) + (10px - var(--stroke-from)) * var(--loop-flight));
+}

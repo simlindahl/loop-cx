@@ -24,6 +24,10 @@ The [stored History detail reference](history-details/index.html) and [scope not
 
 The [revision 7 study](saved-run-readability/index.html) governs time- and distance-based Core split presentation and zone markers in the existing inline Time in zones disclosure. See the [approval and reviewed source identity](../decision.md#saved-run-readability-revision-7-approval) and the [Android acceptance examples](../../knowledge/ux-design.md#saved-run-readability-revision-7). The portable copy preserves the synthetic study and its original review label, with the contextual revision 6 link pointing to the repository decision.
 
+## Approved launch wordmark reference
+
+The [revision 17 study](launch-wordmark/index.html) shows the shared compact wordmark, loading trace, synchronized landing and late first-view reveal. The [approval and reviewed source identity](../decision.md#launch-wordmark-revision-17-approval) and [runtime acceptance](../../knowledge/ux-design.md#launch-wordmark-revision-17) distinguish the synthetic browser playback from actual Android readiness. Other workout proposals shown in the study have their own approval paths.
+
 ## Approved live-measurements reference
 
 The [live-measurements study](live-metrics/index.html) is the approved visual direction under its [source-bound decision](../decision.md#live-measurement-motion-approval). Its [scope notes](live-metrics/decision-notes.md) distinguish selected heart/pace presentation from uncalibrated comparison and animation parameters. Only outside-phone review text is normalized to English; phone content and behavior are preserved. It uses synthetic values, existing local fonts and no sensors or storage. This does not establish native/physical acceptance or release the reader hold.

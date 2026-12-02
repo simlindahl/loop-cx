@@ -4,9 +4,14 @@ main {
     padding: 24px;
 }
 
-h1 {
-    margin: 0 0 16px;
-    font-size: 1.75rem;
+.app-header {
+    display: flex;
+    min-height: 48px;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .45em;
+    margin-bottom: .42em;
 }
 
 h2 {

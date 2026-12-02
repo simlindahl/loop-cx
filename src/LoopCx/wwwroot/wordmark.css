@@ -1,0 +1,29 @@
+.app-wordmark {
+    display: flex;
+    align-items: center;
+    width: max-content;
+    min-height: 48px;
+    font-weight: 700;
+    letter-spacing: -.05em;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.app-wordmark-icon {
+    width: 36px;
+    height: 36px;
+    margin-inline-start: -5px;
+}
+
+.app-wordmark-text {
+    display: inline-flex;
+    align-items: baseline;
+    gap: .22em;
+}
+
+.app-wordmark-text small {
+    color: #adadad;
+    font-size: .79em;
+    font-weight: 600;
+    letter-spacing: 0;
+}

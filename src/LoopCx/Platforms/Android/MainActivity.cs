@@ -18,6 +18,13 @@ public sealed partial class MainActivity : MauiAppCompatActivity
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
+        if (LaunchWordmark.PrepareMain(savedInstanceState is null
+            && Intent?.Action == Intent.ActionMain
+            && Intent.HasCategory(Intent.CategoryLauncher)))
+        {
+            AndroidMotionPreference.Changed += SyncLaunchMotion;
+        }
+
         base.OnCreate(savedInstanceState);
 
         appBack = new AppBackCallback();
@@ -50,6 +57,7 @@ public sealed partial class MainActivity : MauiAppCompatActivity
 
     protected override void OnDestroy()
     {
+        AndroidMotionPreference.Changed -= SyncLaunchMotion;
         CoreDialogNavigation.AvailabilityChanged -= RefreshAppBack;
         appBack?.Remove();
         appBack?.Dispose();
@@ -62,6 +70,26 @@ public sealed partial class MainActivity : MauiAppCompatActivity
         motionPreference?.Stop();
         motionPreference = null;
         base.OnDestroy();
+    }
+
+    private void SyncLaunchMotion()
+    {
+        var motion = AndroidMotionPreference.Current switch
+        {
+            true => "reduce",
+            false => "full",
+            null => "pending"
+        };
+
+        try
+        {
+            AppWebView?.EvaluateJavascript(
+                $"window.dispatchEvent(new CustomEvent('loop-launch-motion', {{ detail: '{motion}' }}));", null);
+        }
+        catch (Exception error) when (error is Java.Lang.RuntimeException or ObjectDisposedException)
+        {
+            // Android can already have detached this WebView.
+        }
     }
 
     private void RefreshAppBack()

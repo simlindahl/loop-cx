@@ -223,7 +223,11 @@ export function syncMotion(saved) {
         motionEffects.forEach(animation => {
             if (!exitCopies.has(animation.effect?.target)) animation.cancel();
         });
-        enterGroups(scope, '[data-motion-group]');
+        const firstViewAlreadyHandled = lastSurface === undefined
+            && (main?.hasAttribute('data-launch-entrance') || motionPreference.matches);
+        if (!firstViewAlreadyHandled) {
+            enterGroups(scope, '[data-motion-group]');
+        }
         lastSurface = surface;
     }
     const phase = document.getElementById('phase-heading');
