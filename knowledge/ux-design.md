@@ -90,7 +90,7 @@ Run details → Time in zones retains the stored Main and Whole scopes. For each
 
 Acceptance: a 3:00 Work phase with 1:18 active shows 78 of 180 seconds and stays there during pause; a timed extension changes the effective duration and a real correction can reduce the elapsed numerator. Race has no progress track. A recorded interval with 5:56/km from partial GPS has a hollow marker and the textual measured time, while a Recovery without pace has no plotted marker. A stored 100-second zone scope with 75 seconds classified, 5 unclassified and 20 unknown partitions the track accordingly, retaining exact recorded times below it.
 
-Study 05 acceptance: when the same 3:00 Work phase reaches 1:19, the countdown and accessible value immediately reflect the new time while the fill transitions to 79 of 180. With reduced motion, the fill also updates immediately. Pausing mid-transition settles the fill at the current active time, and neither a backward correction nor the start of Recovery carries the old fill into the new value.
+Study 05 acceptance: when the same 3:00 Work phase reaches 1:19, the countdown and accessible value immediately reflect the new time while the fill transitions to 79 of 180. With reduced motion, the fill also updates immediately. Pausing mid-transition settles the fill at the current active time, and neither a backward correction nor the start of Recovery carries the old fill into the new value. At 200% text and after changing Android font size, the app survives changes to the system animation scale and uses the new motion preference.
 
 <a id="basalt--beslutade-färger"></a>
 ### Basalt – approved colors
