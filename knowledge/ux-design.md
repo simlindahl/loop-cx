@@ -150,6 +150,12 @@ Acceptance: home and training views use this table. Primary/secondary text and a
 
 The launcher uses #111111 behind the unchanged approved #C4DA73 continuous tilted loop and 108 × 108 geometry. Preserve package identity, signing compatibility and existing data during the authorized native integration and phone update. The approved LOOP reader content and its runtime hold, revision 5 layout, three tabs and the separately approved Ghost reference retain their own scopes.
 
+### Android system Back
+
+When an app destination or dismissible dialog owns Back, an Android edge gesture or system Back button performs that destination's existing Back action once. The normal Android root behavior applies when no in-app destination owns Back. Keyboard dismissal and system-owned surfaces keep their native behavior. Back must not implicitly finish, delete or save a recording.
+
+Acceptance for [#149](https://github.com/simlindahl/loop-cx/issues/149): in Android gesture navigation, open a saved run and its split details. Swipe inward from either edge to return one level to the same run and restore its opener. Repeat through nested Settings and a dismissible dialog. When a workout is active, Back from an in-app destination returns to the same workout without changing its state. Test the real root and native Back button as well.
+
 ## Approved motion and interaction system
 
 Simon approved **all studies 01–07 and their proposed values** on 13 November 2026 in [#62](https://github.com/simlindahl/loop-cx/issues/62). This supersedes the earlier recommendation to start with only 01–02; the other patterns are approved implementation scope, not merely optional reference. [Design decision](../design/decision.md#motion-studies-0107--13-november-2026) records that approval. Apply each pattern to its real owning operation/view; a missing surface remains a delivery dependency, not permission to fabricate a screen or success state.

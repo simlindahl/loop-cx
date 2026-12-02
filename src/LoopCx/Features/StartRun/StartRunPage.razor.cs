@@ -828,5 +828,20 @@ public partial class StartRunPage
 
 internal static class CoreDialogNavigation
 {
-    internal static Action? Close { get; set; }
+    internal static event Action? AvailabilityChanged;
+
+    internal static Action? Close
+    {
+        get;
+        set
+        {
+            var wasAvailable = field is not null;
+            field = value;
+
+            if (wasAvailable != (value is not null))
+            {
+                AvailabilityChanged?.Invoke();
+            }
+        }
+    }
 }
