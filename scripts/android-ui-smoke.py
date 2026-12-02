@@ -141,17 +141,25 @@ def capture(name, expected, heading_min_height=0, require=lambda root: True):
     raise AssertionError("Missing rendered UI: " + expected)
 
 
-def button(root, label, tap=False, starts_with=False):
-    def matches(node):
-        for value in (node.get("text", ""), node.get("content-desc", "")):
-            if (value.startswith(label) if starts_with else label == value):
-                return True
-        return False
+def latest_completed_history_row(root, name):
+    # History orders completed runs newest first. Keep that identity when the
+    # row is offscreen instead of picking an older row with the same name.
+    return next((node for node in root.iter("node")
+                 if node.get("package") == PACKAGE and node.get("class") == "android.widget.Button"
+                 and node.get("clickable") == "true" and node.get("enabled") == "true"
+                 and any(value.startswith(name + " ") and " total active" in value
+                         for value in (node.get("text", ""), node.get("content-desc", "")))), None)
 
-    candidates = [n for n in root.iter("node") if n.get("clickable") == "true" and n.get("enabled") == "true"
-                  and n.get("package", PACKAGE) == PACKAGE and any(matches(c) for c in n.iter("node"))]
-    assert candidates, "No accessible clickable button: " + label
-    node = min(candidates, key=lambda n: area(n))
+
+def button(root, label, tap=False, latest_completed_run=False):
+    if latest_completed_run:
+        node = latest_completed_history_row(root, label)
+    else:
+        candidates = [n for n in root.iter("node") if n.get("clickable") == "true" and n.get("enabled") == "true"
+                      and n.get("package", PACKAGE) == PACKAGE
+                      and any(label in (child.get("text"), child.get("content-desc")) for child in n.iter("node"))]
+        node = min(candidates, key=area, default=None)
+    assert node is not None, "No accessible clickable button: " + label
     x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
     assert (x2 - x1) / density >= 48 and (y2 - y1) / density >= 48, "Touch target below 48dp: " + label
     if tap:
@@ -183,7 +191,7 @@ def scroll_to_top():
     raise AssertionError("Could not confirm actual top heading after bounded upward scrolling")
 
 
-def reachable_button(name, label, starts_with=False):
+def reachable_button(name, label, latest_completed_run=False):
     screen_width, screen_height = map(int, re.findall(r"(\d+)x(\d+)", report["size"])[-1])
     last_error = None
     # At 200% text the two Core cards require more than five viewport-half swipes.
@@ -192,7 +200,7 @@ def reachable_button(name, label, starts_with=False):
     for attempt in range(attempts):
         root = capture(name + "-scroll-" + str(attempt), "")
         try:
-            button(root, label, starts_with=starts_with)
+            button(root, label, latest_completed_run=latest_completed_run)
             report.setdefault("buttonReachability", []).append({"label": label, "state": name, "scanAttempt": attempt, "resetToTop": attempt > 0})
             return root
         except AssertionError as error:
@@ -335,8 +343,8 @@ try:
     button(reachable_button("c1-finish-done", "Done"), "Done", tap=True)
     button(reachable_button("finished-history-nav", "History"), "History", tap=True)
     capture("finished-history-list", "Your work, kept local.")
-    saved_row = reachable_button("finished-history-saved-run", "C1.2", starts_with=True)
-    button(saved_row, "C1.2", tap=True, starts_with=True)
+    saved_row = reachable_button("finished-history-saved-run", "C1.2", latest_completed_run=True)
+    button(saved_row, "C1.2", tap=True, latest_completed_run=True)
     reachable_text("history-c1-heart-rate", "HR by interval")
     button(reachable_button("history-c1-back", "← History"), "← History", tap=True)
     capture("c1-history-return", "Your work, kept local.")
