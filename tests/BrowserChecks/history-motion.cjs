@@ -467,6 +467,21 @@ const path = require('path');
             }
             checks.push('Keyboard moves and activates the saved zone scope: ' + key);
         }
+        await page.addStyleTag({ path: path.join(__dirname, '../../src/LoopCx/Features/History/ZoneDistribution.razor.css') });
+        const outsideOutline = await page.locator('main').evaluate(main => {
+            main.style.setProperty('--cx-bg', '#111');
+            main.style.setProperty('--cx-muted', '#aaa');
+            main.innerHTML = `<div class="zone-track"><span class="zone-2" style="--portion:75%"></span><span class="unclassified" style="--portion:25%"></span></div>
+                <div class="zone-track"><span class="unclassified" style="--portion:100%"></span></div>
+                <dl class="zone-rows"><div><dt><span class="marker unclassified"></span>Outside frozen zones</dt><dd>5:00</dd></div></dl>`;
+            const marker = getComputedStyle(main.querySelector('.marker')).boxShadow;
+            return marker !== 'none' && [...main.querySelectorAll('.zone-track .unclassified')]
+                .every(segment => getComputedStyle(segment).boxShadow === marker);
+        });
+        if (!outsideOutline) {
+            throw new Error('Final and whole-chart outside-zone segments preserve the row marker outline');
+        }
+        checks.push('Final and whole-chart outside-zone segments preserve the row marker outline');
         const output = path.join(__dirname, '../../design/mockups/qa');
         fs.mkdirSync(output, { recursive: true });
         const report = { scope: 'Actual shared runtime module in representative History and live Core DOM; not Razor routing, Android, TalkBack, frame pacing or battery acceptance', passed: checks.length, checks };
