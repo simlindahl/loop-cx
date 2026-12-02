@@ -369,6 +369,19 @@ const path = require('path');
                 nearEnd.lastRow <= nearEnd.bottom + 1
                 && Math.abs(nearEnd.top - settled.top) < 1 && Math.abs(nearEnd.bottom - settled.bottom) < 1);
             await toggle(liveDetails);
+            const storedDetails = body.querySelector('#plan');
+            await toggle(storedDetails);
+            const storedReveal = storedDetails.lastElementChild.getAnimations()[0];
+            await toggle(liveDetails);
+            const pausedReveal = livePanel.getAnimations()[0];
+            window.dispatchEvent(new Event('loop-activity-pause'));
+            api.syncMotion(false);
+            check('Android Activity pause cancels only the live reveal and retains open state and summary focus',
+                !document.hidden && pausedReveal.playState === 'idle' && liveDetails.open
+                && document.activeElement === liveSummary && livePanel.getAnimations().length === 0
+                && storedDetails.lastElementChild.getAnimations()[0] === storedReveal);
+            await toggle(storedDetails);
+            await toggle(liveDetails);
             await toggle(liveDetails);
             Object.defineProperty(document, 'hidden', { value: true, configurable: true });
             document.dispatchEvent(new Event('visibilitychange'));

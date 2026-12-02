@@ -43,6 +43,7 @@ function listenForMotion() {
     motionPreference.addEventListener('change', mediaMotionChanged);
     document.addEventListener('visibilitychange', liveVisibilityChanged);
     document.addEventListener('toggle', toggleDisclosure, true);
+    window.addEventListener('loop-activity-pause', cancelLiveDisclosure);
     window.addEventListener('pagehide', livePageHidden);
     listening = true;
 }
@@ -134,6 +135,11 @@ function toggleDisclosure(event) {
         { blockSize: '0px', opacity: 0, overflow: 'hidden' },
         { blockSize: `${height}px`, opacity: 1, overflow: 'hidden' }
     ], 220);
+}
+
+function cancelLiveDisclosure() {
+    const panel = document.querySelector('details[data-motion-disclosure][open] > [data-motion-disclosure-content]');
+    if (panel) nodeEffects.get(panel)?.cancel();
 }
 
 function enter(node, duration = 220, delay = 0) {
@@ -248,6 +254,7 @@ export function dispose() {
     motionPreference.removeEventListener('change', mediaMotionChanged);
     document.removeEventListener('visibilitychange', liveVisibilityChanged);
     document.removeEventListener('toggle', toggleDisclosure, true);
+    window.removeEventListener('loop-activity-pause', cancelLiveDisclosure);
     window.removeEventListener('pagehide', livePageHidden);
     listening = false;
     systemMotion = undefined;

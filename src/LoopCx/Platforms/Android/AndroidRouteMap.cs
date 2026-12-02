@@ -118,7 +118,7 @@ internal sealed class AndroidRouteMap : Java.Lang.Object, IOnMapReadyCallback, G
 
     public static FrameLayout.LayoutParams? Position(MainActivity activity, FrameLayout parent, RouteMapViewport viewport)
     {
-        if (!viewport.IsVisible || activity.RouteMapWebView is not { Width: > 0 } webView)
+        if (!viewport.IsVisible || activity.AppWebView is not { Width: > 0 } webView)
         {
             return null;
         }
