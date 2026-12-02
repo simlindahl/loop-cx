@@ -17,7 +17,11 @@ async function open(browser, { url = '/?launch-wordmark=1', early = false, reduc
         if (name === '_framework/blazor.webview.js') {
             return route.fulfill({ contentType: 'text/javascript', body: early ? `document.getElementById('app').innerHTML = ${JSON.stringify(earlyView)};` : '' });
         }
-        const file = name === 'loop-mark.svg' ? path.join(assets, '../Resources/AppIcon/appiconfg.svg') : path.join(assets, name);
+        const aliases = {
+            'loop-mark.svg': '../Resources/AppIcon/appiconfg.svg',
+            'LoopCx.styles.css': '../Features/StartRun/StartRunPage.razor.css'
+        };
+        const file = path.join(assets, aliases[name] ?? name);
         if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return route.fulfill({ status: 404 });
         return route.fulfill({ path: file, contentType: mime[path.extname(file)] });
     });
@@ -109,7 +113,24 @@ async function assertStaticLoading(page) {
         await ready(different, 'run');
         assert.equal(await different.locator('main').getAttribute('data-launch-entrance'), null);
         await different.close();
-        console.log('PASS: launch trace and fast readiness, shared dock and reveal overlap, early focus, single first entrance, reload and motion fallbacks');
+
+        const header = await open(browser, { url: '/' });
+        await ready(header);
+        const positions = await header.locator('.app-header').evaluate(bar => {
+            document.documentElement.style.fontSize = '200%';
+            const brand = bar.querySelector('.app-wordmark');
+            const initial = brand.getBoundingClientRect();
+            const settings = document.createElement('button');
+            settings.textContent = 'Settings';
+            bar.append(settings);
+            const active = brand.getBoundingClientRect();
+            return { initial: [initial.x, initial.y], active: [active.x, active.y],
+                brandHeight: active.height, actionHeight: settings.getBoundingClientRect().height };
+        });
+        assert.ok(positions.actionHeight > positions.brandHeight, '200% Settings action grows beyond the wordmark slot');
+        assert.deepEqual(positions.active, positions.initial, 'taller Settings action leaves the wordmark anchored');
+        await header.close();
+        console.log('PASS: launch trace and fast readiness, shared dock and reveal overlap, early focus, single first entrance, reload, motion fallbacks and 200% wordmark alignment');
     } finally {
         await browser.close();
     }

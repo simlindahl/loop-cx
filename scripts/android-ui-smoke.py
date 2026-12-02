@@ -181,7 +181,8 @@ def scroll_to_top():
         webview = next(n for n in root.iter("node") if n.get("class") == "android.webkit.WebView" and n.get("package") == PACKAGE)
         vx1, vy1, vx2, vy2 = map(int, re.findall(r"\d+", webview.get("bounds")))
         for node in root.iter("node"):
-            if node.get("package") != PACKAGE or "LOOP Cx" not in (node.get("text"), node.get("content-desc")):
+            if (node.get("package") != PACKAGE or node.get("class") != "android.widget.Image"
+                    or "LOOP Cx" not in (node.get("text"), node.get("content-desc"))):
                 continue
             x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
             if vx1 <= x1 < x2 <= vx2 and vy1 < y1 < y2 <= vy2:
