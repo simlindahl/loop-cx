@@ -437,6 +437,25 @@ const path = require('path');
             }
             checks.push(`Keyboard opens and closes ${caption} at 200% with summary focus`);
         }
+        const layoutSource = fs.readFileSync(path.join(__dirname, '../../src/LoopCx/wwwroot/js/history-layout.js'), 'utf8');
+        await page.evaluate(async encoded => {
+            const layout = await import('data:text/javascript;base64,' + encoded);
+            const main = document.querySelector('main');
+            main.innerHTML = '<div role="tablist" data-zone-tabs><button role="tab">Main set</button><button role="tab" tabindex="-1">Whole run</button></div>';
+            for (const tab of main.querySelectorAll('button')) {
+                tab.addEventListener('click', () => main.dataset.selectedScope = tab.textContent);
+            }
+            layout.observe(main, 'saved-zones-test');
+            main.querySelector('button').focus();
+        }, Buffer.from(layoutSource, 'utf8').toString('base64'));
+        for (const [key, scope] of [['ArrowRight', 'Whole run'], ['ArrowRight', 'Main set'], ['End', 'Whole run'], ['Home', 'Main set']]) {
+            await page.keyboard.press(key);
+            if (!(await page.locator('main').evaluate((main, scope) => main.dataset.selectedScope === scope
+                && document.activeElement.textContent === scope, scope))) {
+                throw new Error('Keyboard moves and activates the saved zone scope: ' + key);
+            }
+            checks.push('Keyboard moves and activates the saved zone scope: ' + key);
+        }
         const output = path.join(__dirname, '../../design/mockups/qa');
         fs.mkdirSync(output, { recursive: true });
         const report = { scope: 'Actual shared runtime module in representative History and live Core DOM; not Razor routing, Android, TalkBack, frame pacing or battery acceptance', passed: checks.length, checks };

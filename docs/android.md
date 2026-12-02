@@ -18,7 +18,7 @@ $emulatorSerial = 'emulator-5580' # Verify the dedicated AVD first; never substi
 & $adb -s $emulatorSerial shell am start -W -n se.loopcx.running/.MainActivity
 ```
 
-The home screen should show **Start a run**. This verifies the path from Android startup to a rendered Razor component. GitHub Actions builds a debug-signed x64 APK and tests the same heading through Android's accessibility tree. The APK is available in the run's artifacts.
+The home screen should show **Training**. This verifies the path from Android startup to a rendered Razor component. GitHub Actions builds a debug-signed x64 APK and tests the same heading through Android's accessibility tree. The APK is available in the run's artifacts.
 
 This first check covers app startup. GPS with a locked screen, WHOOP over BLE, audio and Health Connect are tracked in issue #1. Windows strict x64 build, dedicated API35 emulator startup and the existing strong synthetic service/SQLite regression passed on 13 November 2026 at `193fb70909737011016a50e8bce5ee1a1980e2d7`; see the bounded native feasibility section below.
 

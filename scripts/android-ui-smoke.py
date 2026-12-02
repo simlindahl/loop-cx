@@ -140,9 +140,15 @@ def capture(name, expected, heading_min_height=0):
     raise AssertionError("Missing rendered UI: " + expected)
 
 
-def button(root, label, tap=False):
-    candidates = [n for n in root.iter("node") if n.get("clickable") == "true" and n.get("enabled") == "true" and n.get("package", PACKAGE) == PACKAGE and
-                  any(label == c.get("text") or label == c.get("content-desc") for c in n.iter("node"))]
+def button(root, label, tap=False, starts_with=False):
+    def matches(node):
+        for value in (node.get("text", ""), node.get("content-desc", "")):
+            if (value.startswith(label) if starts_with else label == value):
+                return True
+        return False
+
+    candidates = [n for n in root.iter("node") if n.get("clickable") == "true" and n.get("enabled") == "true"
+                  and n.get("package", PACKAGE) == PACKAGE and any(matches(c) for c in n.iter("node"))]
     assert candidates, "No accessible clickable button: " + label
     node = min(candidates, key=lambda n: area(n))
     x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
@@ -176,7 +182,7 @@ def scroll_to_top():
     raise AssertionError("Could not confirm actual top heading after bounded upward scrolling")
 
 
-def reachable_button(name, label):
+def reachable_button(name, label, starts_with=False):
     screen_width, screen_height = map(int, re.findall(r"(\d+)x(\d+)", report["size"])[-1])
     last_error = None
     # At 200% text the two Core cards require more than five viewport-half swipes.
@@ -185,7 +191,7 @@ def reachable_button(name, label):
     for attempt in range(attempts):
         root = capture(name + "-scroll-" + str(attempt), "")
         try:
-            button(root, label)
+            button(root, label, starts_with=starts_with)
             report.setdefault("buttonReachability", []).append({"label": label, "state": name, "scanAttempt": attempt, "resetToTop": attempt > 0})
             return root
         except AssertionError as error:
@@ -255,6 +261,10 @@ try:
     adb("shell", "settings", "put", "system", "font_scale", "1.0")
     open_app()
     idle = capture("idle-offline", "Start C1.2")
+    button(reachable_button("idle-options", "Workout options"), "Workout options", tap=True)
+    reachable_text("idle-readiness", "GPS off")
+    reachable_text("idle-split-options", "Splits:")
+    button(reachable_button("idle-close-options", "Workout options"), "Workout options", tap=True)
     button(reachable_button("idle-start-c1", "Start C1.2"), "Start C1.2", tap=True)
     running = capture("running", "Pause")
     c1_start = wait_snapshot(lambda s: s.get("TemplateId") == "C1" and not s["Paused"])
@@ -298,21 +308,26 @@ try:
     wait_snapshot(lambda s: s["Id"] == run_id and not s["Paused"])
     adb("shell", "am", "start", "-n", PACKAGE + "/.MainActivity", "--es", "loop-command", "complete")
     capture("c1-saved", "Saved on this device")
-    button(reachable_button("saved-view-run", "View run"), "View run", tap=True)
-    button(reachable_button("stored-c1-details", "Run details"), "Run details", tap=True)
-    # The workout plan stays behind its disclosure in Run details.
+    reachable_button("c1-finish-done-ready", "Done")
+    reachable_text("stored-c1-pace", "Pace by interval")
+    reachable_text("stored-c1-heart-rate", "HR by interval")
+    button(reachable_button("stored-c1-interval-values", "Interval values"), "Interval values", tap=True)
+    reachable_text("stored-first-interval", "Interval 1")
+    button(reachable_button("stored-c1-close-interval-values", "Interval values"), "Interval values", tap=True)
+    button(reachable_button("stored-c1-zones", "Time in zones"), "Time in zones", tap=True)
+    reachable_text("stored-c1-zone-coverage", "Heart-rate coverage")
+    button(reachable_button("stored-c1-close-zones", "Time in zones"), "Time in zones", tap=True)
     button(reachable_button("stored-c1-plan", "Workout plan"), "Workout plan", tap=True)
     reachable_text("stored-c1-detail", "Workout source")
-    button(reachable_button("stored-c1-intervals", "Intervals"), "Intervals", tap=True)
-    reachable_text("stored-first-interval", "Interval 1")
-    button(reachable_button("intervals-back-to-details", "← Run details"), "← Run details", tap=True)
-    assert snapshot()["Id"] == run_id, "Stored detail navigation must not create another session"
-    button(reachable_button("run-details-back", "← Back to run"), "← Back to run", tap=True)
-    button(reachable_button("overview-back-to-finish", "← Back to finish"), "← Back to finish", tap=True)
-    capture("c1-finish-return", "Saved on this device")
+    assert snapshot()["Id"] == run_id, "Saved result disclosures must preserve the same recording"
     button(reachable_button("c1-finish-done", "Done"), "Done", tap=True)
     button(reachable_button("finished-history-nav", "History"), "History", tap=True)
     capture("finished-history-list", "Your work, kept local.")
+    saved_row = reachable_button("finished-history-saved-run", "C1.2", starts_with=True)
+    button(saved_row, "C1.2", tap=True, starts_with=True)
+    reachable_text("history-c1-heart-rate", "HR by interval")
+    button(reachable_button("history-c1-back", "← History"), "← History", tap=True)
+    capture("c1-history-return", "Your work, kept local.")
     button(reachable_button("saved-history-training", "Training"), "Training", tap=True)
     large_idle = capture("idle-large-text", "Start C1.2")
     reachable_button("idle-large-c1", "Start C1.2")
@@ -363,9 +378,8 @@ try:
     wait_snapshot(lambda s: s["Id"] == race["Id"] and not s["Paused"])
     button(reachable_button("race-finish", "Finish"), "Finish", tap=True)
     capture("race-saved", "Saved on this device")
-    button(reachable_button("race-view-run", "View run"), "View run", tap=True)
-    reachable_button("race-stored-details", "Run details")
     reachable_text("race-stored-clock", "race time")
+    reachable_button("race-stored-done", "Done")
     adb("shell", "am", "force-stop", PACKAGE)
     with tempfile.TemporaryDirectory() as temporary:
         db_path = Path(temporary) / "synthetic.db"

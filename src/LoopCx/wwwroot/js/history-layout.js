@@ -21,6 +21,7 @@ export function observe(element, token) {
     const observer = new ResizeObserver(refresh);
     observer.observe(element);
     document.addEventListener('visibilitychange', refresh);
+    element.addEventListener('keydown', selectZoneTab);
     owners.set(token, { element, refresh, observer, stop: () => { active = false; } });
     refresh();
 }
@@ -31,6 +32,27 @@ export function dispose(token) {
     owner.stop();
     owner.observer.disconnect();
     document.removeEventListener('visibilitychange', owner.refresh);
+    owner.element.removeEventListener('keydown', selectZoneTab);
     owners.delete(token);
     delete owner.element.dataset.splitLayout;
+}
+
+function selectZoneTab(event) {
+    const tab = event.target.closest?.('[role="tab"]');
+    const tabs = tab?.closest('[data-zone-tabs]');
+    if (!tabs || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+
+    const choices = Array.from(tabs.querySelectorAll('[role="tab"]'));
+    const index = choices.indexOf(tab);
+    const next = {
+        ArrowLeft: (index + choices.length - 1) % choices.length,
+        ArrowRight: (index + 1) % choices.length,
+        Home: 0,
+        End: choices.length - 1,
+    }[event.key];
+    if (!Number.isInteger(next)) return;
+
+    event.preventDefault();
+    choices[next].focus({ preventScroll: true });
+    choices[next].click();
 }

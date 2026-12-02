@@ -1,0 +1,94 @@
+@using System.Globalization
+@using LoopCx.Features.ActiveRun
+
+@{
+    var intervals = Splits.GroupBy(split => split.Repetition).ToArray();
+}
+
+@foreach (var heartRate in new[] { false, true })
+{
+    var values = Splits.Select(split => Value(split, heartRate)).OfType<double>().ToArray();
+    <figure class="interval-plot @(heartRate ? "heart-rate-plot" : "pace-plot")">
+        <figcaption>@(heartRate ? "HR by interval" : "Pace by interval") <small>· @(heartRate ? "avg bpm" : "min/km")</small></figcaption>
+        @if (values.Length == 0)
+        {
+            <p>@(heartRate ? "Heart rate unavailable for all recorded phases." : "Pace unavailable for all recorded phases.")</p>
+        }
+        else
+        {
+            var (left, right, step) = Axis(values.Min(), values.Max(), heartRate ? 5 : 15);
+            var ticks = (int)Math.Round((right - left) / step);
+            <div aria-hidden="true" style="@($"--grid-spacing:{Percentage(1.0 / ticks)}")">
+                @foreach (var interval in intervals)
+                {
+                    <div class="plot-row">
+                        <span>@interval.Key</span>
+                        <div class="plot-track">
+                            @foreach (var split in interval)
+                            {
+                                @if (Value(split, heartRate) is { } value)
+                                {
+                                    var partial = heartRate ? split.HrUnknown > TimeSpan.Zero : split.PartialGpsPaceSecondsPerKilometre is not null;
+                                    <span class="marker @(split.Phase == RunPhase.Recovery ? "recovery" : "work") @(partial ? "partial" : "")"
+                                          style="@($"--position:{Percentage((value - left) / (right - left))}")"></span>
+                                }
+                            }
+                        </div>
+                    </div>
+                }
+                <div class="plot-scale">
+                    @for (var index = 0; index <= ticks; index++)
+                    {
+                        var tick = left + index * step;
+                        <span>@(heartRate ? tick.ToString("0", CultureInfo.InvariantCulture) : Time(tick))</span>
+                    }
+                </div>
+                <p class="plot-key"><span>● Work</span><span>◆ Recovery</span><span>@(heartRate ? "○ Partial HR coverage" : "○ Partial GPS")</span></p>
+            </div>
+            @if (values.Length < Splits.Count)
+            {
+                <p>@(heartRate ? "Some recorded phases have no heart-rate reading." : "Some recorded phases have no pace reading.")</p>
+            }
+        }
+    </figure>
+}
+
+<details>
+    <summary>Interval values</summary>
+    @ChildContent
+</details>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<StoredSplit> Splits { get; set; } = [];
+    [Parameter, EditorRequired] public RenderFragment? ChildContent { get; set; }
+
+    private static double? Value(StoredSplit split, bool heartRate)
+    {
+        if (heartRate)
+        {
+            return split.HeartRate;
+        }
+
+        var pace = split.Pace ?? split.PartialGpsPaceSecondsPerKilometre;
+
+        return pace > 0 && pace < TimeSpan.MaxValue.TotalSeconds ? pace : null;
+    }
+
+    private static (double Left, double Right, double Step) Axis(double minimum, double maximum, int unit)
+    {
+        var step = Math.Max(unit, Math.Ceiling((maximum - minimum) / (4 * unit)) * unit);
+        var left = Math.Floor(minimum / step) * step;
+        var right = Math.Max(left + step, Math.Ceiling(maximum / step) * step);
+
+        return (left, right, step);
+    }
+
+    private static string Percentage(double ratio) => ratio.ToString("0.######%", CultureInfo.InvariantCulture);
+
+    private static string Time(double seconds)
+    {
+        var rounded = (long)Math.Round(seconds);
+
+        return $"{rounded / 60}:{rounded % 60:00}";
+    }
+}

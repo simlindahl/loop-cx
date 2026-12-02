@@ -49,12 +49,6 @@ h3 {
     margin-top: 12px;
 }
 
-.finish-actions {
-    display: grid;
-    gap: 6px;
-    margin-top: 16px;
-}
-
 .phase-progress-track {
     position: relative;
     height: .45rem;
@@ -262,6 +256,11 @@ th, td {
     min-width: min(8rem, 100%);
 }
 
+.run-focus .live-values dd {
+    font-size: 1.5rem;
+    font-variant-numeric: tabular-nums;
+}
+
 .run-focus .focus-context dd {
     font-size: 1.25rem;
 }
@@ -393,4 +392,81 @@ h3, p, small, dt {
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+}
+
+.training-choice {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 12px;
+    margin-block-end: 8px;
+    border-block-end: 1px solid var(--cx-line);
+}
+
+.selected-choice {
+    background: var(--cx-surface);
+    border-inline-start: 2px solid var(--cx-accent);
+}
+
+.training-choice h3,
+.training-choice p {
+    margin: 0;
+}
+
+.training-choice p {
+    color: var(--cx-muted);
+}
+
+.training-shortcuts {
+    margin-block: 16px;
+}
+
+.training-shortcuts button {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    text-align: start;
+    overflow-wrap: anywhere;
+}
+
+.workout-options section {
+    margin-block: 16px;
+}
+
+.run-clock-controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.run-clock-controls .countdown,
+.run-clock-controls .actions {
+    margin: 0;
+}
+
+.live-comparison {
+    margin-block: 16px;
+    table-layout: fixed;
+}
+
+.live-comparison th:first-child {
+    width: 40%;
+}
+
+.live-comparison small {
+    display: block;
+    font-size: .75em;
+    font-weight: normal;
+    color: var(--cx-muted);
+}
+
+.live-comparison th,
+.live-comparison td {
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
 }
