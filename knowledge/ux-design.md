@@ -177,6 +177,12 @@ Apply approved study 04 to Measurements, Workout plan and Export & sharing in Ru
 
 Verify each summary with touch and keyboard, including rapid toggles, retained focus, closed content unavailable to navigation, same-open refresh and 200% text. Other disclosures and stored data retain their existing behavior.
 
+### Live Core Run details disclosure
+
+Apply approved study 04 to the existing [live Core Run details](#focused-run-layout). Opening reveals its content once with the shared 220 ms vertical expansion and fade. The native summary remains the focus target with a 48 dp hit area. Native collapse hides the content immediately and cancels an active reveal.
+
+Acceptance: open Run details during a timed Core run, then let its measurements refresh and pause the same run. The content stays open with current values and no new reveal or focus movement. Close it while revealing and the content hides immediately. At 200% text, the summary and open content remain reachable in reading order. Opening with reduced motion shows the content immediately. Backgrounding cancels any in-flight reveal and returning to the same open disclosure does not restart it.
+
 ### Work values delivery boundary
 
 The timed Core Work view reads its phase, repetition and phase-appropriate target from the frozen service snapshot; raw RPE remains stored but is not presented. Main set and the current split under the frozen policy share time, measured distance, full-scope average pace and valid-time-weighted average HR rows, with explicit known/unknown coverage. During warm-up, total-so-far is labelled as warm-up rather than main. During cool-down, the final main and last recorded split remain unchanged; live values and total may continue. Missing evidence is unavailable, not a fabricated zero. Live pace is the separately versioned service-owned trusted-edge estimate described in [running workouts](running-workouts.md#live-pace-technical-pilot); it never replaces the strict aggregate average. Native rendering, text scaling, accessibility and actual GPS-to-journal acceptance must be verified for the delivery candidate. This does not add pairing, personal-zone settings, coaching, new navigation or an arbitrary workout editor.

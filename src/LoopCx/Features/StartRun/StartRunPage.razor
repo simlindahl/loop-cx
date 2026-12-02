@@ -199,66 +199,68 @@
                     </dl>
                 </section>
             }
-            <details @key="state.Id" class="core-disclosure">
+            <details @key="state.Id" class="core-disclosure" data-motion-disclosure="@(active && !race ? string.Empty : null)">
                 <summary>Run details</summary>
-                @if (active)
-                {
-                    <section class="live-values" aria-label="Additional live measurement">
-                        <dl>
-                            @if (showPace) { @heartReading }
-                            else { @paceReading }
-                        </dl>
-                    </section>
-                }
-                @if (state.HeartRate?.ConfigurationError is { } configurationError)
-                {
-                    <p>Heart rate unavailable: @configurationError</p>
-                }
-                @if (interval && state.Phase == "Recovery" && target?.Recovery is not null)
-                {
-                    <p class="target-intent">@PhaseTargetLabel(state)</p>
-                }
-                <p class="status">@state.GpsStatus · Pace @(state.Paused ? "paused" : state.LivePace?.Quality ?? "unavailable") · Heart rate @(state.HeartRate?.Quality ?? "unavailable")</p>
-                @if (state.Statistics is { } statistics)
-                {
-                    <p>Elapsed time · @Clock((long)statistics.ObservedElapsed.TotalSeconds) min:sec</p>
-                    @if (state.Phase == "Warmup")
+                <div data-motion-disclosure-content>
+                    @if (active)
                     {
-                        <section aria-labelledby="warmup-values">
-                            <h3 id="warmup-values">Warm-up · total so far</h3>
-                            <p>Main set has not started.</p>
-                            <p>Time @StatisticTime(statistics.Total) min:sec · Distance @StatisticDistance(statistics.Total) km</p>
-                            <p>Avg pace @Pace(statistics.Total.AveragePaceSecondsPerKilometre) min/km · Avg HR @HeartRate(statistics.Total.AverageHeartRate) bpm</p>
+                        <section class="live-values" aria-label="Additional live measurement">
+                            <dl>
+                                @if (showPace) { @heartReading }
+                                else { @paceReading }
+                            </dl>
                         </section>
                     }
-                    else
+                    @if (state.HeartRate?.ConfigurationError is { } configurationError)
                     {
-                        <section aria-labelledby="main-values">
-                            <table>
-                                    <caption id="main-values">@(finalMain ? "Final main set and last recorded split" : "Current main set and split") · @((state.Distance?.SplitPolicy ?? SplitPolicy.DefaultDistance).Label)</caption>
-                                    <thead><tr><th scope="col">Metric</th><th scope="col">Main set</th><th scope="col">@(finalMain ? "Final split" : "This split")</th></tr></thead>
-                                    <tbody>
-                                        <tr><th scope="row">Time <small>min:sec</small></th><td>@StatisticTime(statistics.Main)</td><td>@StatisticTime(split)</td></tr>
-                                        <tr><th scope="row">Distance <small>km</small></th><td>@StatisticDistance(statistics.Main)</td><td>@StatisticDistance(split)</td></tr>
-                                        <tr><th scope="row">Pace <small>min/km</small></th><td>@MainOrSplitPace(statistics.Main)</td><td>@MainOrSplitPace(split)</td></tr>
-                                        <tr><th scope="row">Avg HR <small>bpm</small></th><td>@HeartRate(statistics.Main.AverageHeartRate)</td><td>@HeartRate(split?.AverageHeartRate)</td></tr>
-                                    </tbody>
-                            </table>
-                        </section>
+                        <p>Heart rate unavailable: @configurationError</p>
                     }
-                }
-                @if (state.Statistics is { } measurementStatistics)
-                {
-                    @if (state.Phase == "Warmup")
+                    @if (interval && state.Phase == "Recovery" && target?.Recovery is not null)
                     {
-                        <p><strong>Warm-up coverage:</strong> @CoverageLabel(measurementStatistics.Total)</p>
+                        <p class="target-intent">@PhaseTargetLabel(state)</p>
                     }
-                    else
+                    <p class="status">@state.GpsStatus · Pace @(state.Paused ? "paused" : state.LivePace?.Quality ?? "unavailable") · Heart rate @(state.HeartRate?.Quality ?? "unavailable")</p>
+                    @if (state.Statistics is { } statistics)
                     {
-                        <p><strong>Main coverage:</strong> @CoverageLabel(measurementStatistics.Main)</p>
-                        <p><strong>Split coverage:</strong> @CoverageLabel(split)</p>
+                        <p>Elapsed time · @Clock((long)statistics.ObservedElapsed.TotalSeconds) min:sec</p>
+                        @if (state.Phase == "Warmup")
+                        {
+                            <section aria-labelledby="warmup-values">
+                                <h3 id="warmup-values">Warm-up · total so far</h3>
+                                <p>Main set has not started.</p>
+                                <p>Time @StatisticTime(statistics.Total) min:sec · Distance @StatisticDistance(statistics.Total) km</p>
+                                <p>Avg pace @Pace(statistics.Total.AveragePaceSecondsPerKilometre) min/km · Avg HR @HeartRate(statistics.Total.AverageHeartRate) bpm</p>
+                            </section>
+                        }
+                        else
+                        {
+                            <section aria-labelledby="main-values">
+                                <table>
+                                        <caption id="main-values">@(finalMain ? "Final main set and last recorded split" : "Current main set and split") · @((state.Distance?.SplitPolicy ?? SplitPolicy.DefaultDistance).Label)</caption>
+                                        <thead><tr><th scope="col">Metric</th><th scope="col">Main set</th><th scope="col">@(finalMain ? "Final split" : "This split")</th></tr></thead>
+                                        <tbody>
+                                            <tr><th scope="row">Time <small>min:sec</small></th><td>@StatisticTime(statistics.Main)</td><td>@StatisticTime(split)</td></tr>
+                                            <tr><th scope="row">Distance <small>km</small></th><td>@StatisticDistance(statistics.Main)</td><td>@StatisticDistance(split)</td></tr>
+                                            <tr><th scope="row">Pace <small>min/km</small></th><td>@MainOrSplitPace(statistics.Main)</td><td>@MainOrSplitPace(split)</td></tr>
+                                            <tr><th scope="row">Avg HR <small>bpm</small></th><td>@HeartRate(statistics.Main.AverageHeartRate)</td><td>@HeartRate(split?.AverageHeartRate)</td></tr>
+                                        </tbody>
+                                </table>
+                            </section>
+                        }
                     }
-                }
+                    @if (state.Statistics is { } measurementStatistics)
+                    {
+                        @if (state.Phase == "Warmup")
+                        {
+                            <p><strong>Warm-up coverage:</strong> @CoverageLabel(measurementStatistics.Total)</p>
+                        }
+                        else
+                        {
+                            <p><strong>Main coverage:</strong> @CoverageLabel(measurementStatistics.Main)</p>
+                            <p><strong>Split coverage:</strong> @CoverageLabel(split)</p>
+                        }
+                    }
+                </div>
             </details>
         </section>
     }

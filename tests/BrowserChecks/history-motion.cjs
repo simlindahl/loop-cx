@@ -322,6 +322,43 @@ const path = require('path');
             await toggle(other);
             check('Unrelated disclosure uses only native behavior', other.open && other.lastElementChild.getAnimations().length === 0);
 
+            const liveRun = document.createElement('section');
+            liveRun.innerHTML = '<details data-motion-disclosure><summary style="min-height:48px">Run details</summary><div data-motion-disclosure-content><p>Live pace</p><button>Details action</button></div></details>';
+            main.append(liveRun);
+            const liveDetails = liveRun.querySelector('details');
+            const liveSummary = liveDetails.firstElementChild;
+            const livePanel = liveDetails.lastElementChild;
+            liveSummary.focus();
+            await toggle(liveDetails);
+            const liveReveal = livePanel.getAnimations()[0];
+            check('Native live Run details opens and only its content reveals for 220 ms', liveDetails.open
+                && liveReveal?.effect.getTiming().duration === 220 && liveSummary.getAnimations().length === 0
+                && document.activeElement === liveSummary && liveSummary.getBoundingClientRect().height >= 48);
+            livePanel.querySelector('p').textContent = 'Updated live pace while paused';
+            api.syncMotion(false);
+            check('Same-run measurement and pause update preserves open state, focus and reveal identity',
+                liveDetails.open && document.activeElement === liveSummary && livePanel.getAnimations()[0] === liveReveal);
+            await toggle(liveDetails);
+            livePanel.querySelector('button').focus();
+            check('Live collapse cancels reveal and the hidden content cannot take focus', !liveDetails.open
+                && liveReveal.playState === 'idle' && document.activeElement === liveSummary);
+            await toggle(liveDetails);
+            Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+            document.dispatchEvent(new Event('visibilitychange'));
+            Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+            document.dispatchEvent(new Event('visibilitychange'));
+            api.setSystemMotion(false);
+            api.syncMotion(false);
+            check('Returning to the same open Run details does not replay a hidden reveal',
+                liveDetails.open && livePanel.getAnimations().length === 0 && document.activeElement === liveSummary);
+            await toggle(liveDetails);
+            api.setSystemMotion(true);
+            await toggle(liveDetails);
+            check('Reduced motion immediately shows the live content', liveDetails.open
+                && livePanel.getAnimations().length === 0 && livePanel.getBoundingClientRect().height > 0);
+            api.setSystemMotion(false);
+            liveRun.remove();
+
             // Child teardown must not cancel the new parent's destination effects.
             history.dataset.motionDestination = 'run:four';
             api.syncMotion(false);
@@ -338,25 +375,31 @@ const path = require('path');
             check('Shared owner disposal cancels all effects and copies', active().length === 0 && copies().length === 0);
             return passed;
         });
-        await page.evaluate(() => {
-            document.querySelector('main').innerHTML = '<details data-history-disclosure><summary>Workout plan</summary><div data-history-disclosure-content><p>Plan facts</p><button>Inside</button></div></details>';
-            document.body.style.fontSize = '200%';
-            window.motion.setSystemMotion(true);
-            window.motion.syncMotion(false);
-            document.querySelector('summary').focus();
-        });
-        await page.keyboard.press('Enter');
-        if (!(await page.locator('details').evaluate(node => node.open && node.firstElementChild === document.activeElement))) {
-            throw new Error('Keyboard opens native disclosure at 200% and retains summary focus');
+        for (const [hook, caption, body] of [
+            ['history-disclosure', 'Workout plan', 'Plan facts'],
+            ['motion-disclosure', 'Run details', 'Live pace']
+        ]) {
+            await page.evaluate(([hook, caption, body]) => {
+                document.querySelector('main').innerHTML = `<details data-${hook}><summary>${caption}</summary>
+                    <div data-${hook}-content><p>${body}</p><button>Inside</button></div></details>`;
+                document.body.style.fontSize = '200%';
+                window.motion.setSystemMotion(true);
+                window.motion.syncMotion(false);
+                document.querySelector('summary').focus();
+            }, [hook, caption, body]);
+            await page.keyboard.press('Enter');
+            if (!(await page.locator('details').evaluate(node => node.open && node.firstElementChild === document.activeElement))) {
+                throw new Error(`Keyboard opens ${caption} at 200% and retains summary focus`);
+            }
+            await page.keyboard.press('Space');
+            if (!(await page.locator('details').evaluate(node => !node.open && node.firstElementChild === document.activeElement))) {
+                throw new Error(`Keyboard closes ${caption} at 200% and retains summary focus`);
+            }
+            checks.push(`Keyboard opens and closes ${caption} at 200% with summary focus`);
         }
-        await page.keyboard.press('Space');
-        if (!(await page.locator('details').evaluate(node => !node.open && node.firstElementChild === document.activeElement))) {
-            throw new Error('Keyboard closes native disclosure at 200% and retains summary focus');
-        }
-        checks.push('Keyboard opens and closes native disclosure at 200% with summary focus');
         const output = path.join(__dirname, '../../design/mockups/qa');
         fs.mkdirSync(output, { recursive: true });
-        const report = { scope: 'Actual shared runtime module in representative History DOM; not Razor routing, Android, TalkBack, frame pacing or battery acceptance', passed: checks.length, checks };
+        const report = { scope: 'Actual shared runtime module in representative History and live Core DOM; not Razor routing, Android, TalkBack, frame pacing or battery acceptance', passed: checks.length, checks };
         fs.writeFileSync(path.join(output, 'history-motion.json'), JSON.stringify(report, null, 2) + '\n', 'utf8');
         console.log(JSON.stringify(report, null, 2));
     } finally {
