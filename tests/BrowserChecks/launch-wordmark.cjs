@@ -1,0 +1,137 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+
+const assets = path.join(__dirname, '../../src/LoopCx/wwwroot');
+const earlyView = `<main data-motion-surface="training"><header class="app-header"><div class="app-wordmark">
+    <img class="app-wordmark-icon" src="loop-mark.svg" alt=""><span class="app-wordmark-name">LOOP</span></div></header>
+    <section data-motion-group><button>Start Easy</button></section></main>`;
+const mime = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.svg': 'image/svg+xml' };
+
+async function open(browser, { url = '/?launch-wordmark=1', early = false, reducedMotion = 'no-preference', supported = true } = {}) {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion });
+    if (!supported) await page.addInitScript(() => { Element.prototype.animate = undefined; });
+    await page.route('http://loop.test/**', route => {
+        const name = new URL(route.request().url()).pathname.slice(1) || 'index.html';
+        if (name === '_framework/blazor.webview.js') {
+            return route.fulfill({ contentType: 'text/javascript', body: early ? `document.getElementById('app').innerHTML = ${JSON.stringify(earlyView)};` : '' });
+        }
+        const aliases = {
+            'loop-mark.svg': '../Resources/AppIcon/appiconfg.svg',
+            'LoopCx.styles.css': '../Features/StartRun/StartRunPage.razor.css'
+        };
+        const file = path.join(assets, aliases[name] ?? name);
+        if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return route.fulfill({ status: 404 });
+        return route.fulfill({ path: file, contentType: mime[path.extname(file)] });
+    });
+    await page.goto('http://loop.test' + url);
+    return page;
+}
+
+async function ready(page, surface = 'training') {
+    await page.locator('#app').evaluate((app, markup) => { app.innerHTML = markup; }, earlyView.replace('training', surface));
+}
+
+async function assertStaticLoading(page) {
+    const visible = await page.locator('.launch-mark').evaluate(async mark => {
+        await mark.decode();
+        return getComputedStyle(mark).visibility === 'visible' && mark.getClientRects().length > 0;
+    });
+    assert.equal(visible, true, 'static mark remains visible while no destination is rendered');
+}
+
+(async () => {
+    const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || undefined });
+    try {
+        const slow = await open(browser);
+        await slow.locator('#launch-wordmark[data-phase="tracing"]').waitFor();
+        await ready(slow);
+        const timing = await slow.locator('main').evaluate(main => {
+            const overlay = document.getElementById('launch-wordmark');
+            const landing = overlay.getAnimations()[0];
+            const reveal = main.querySelector('section').getAnimations()[0];
+            const trace = overlay.querySelector('path').getAnimations()[0];
+            return [overlay.dataset.phase, landing.effect.getTiming().duration, reveal.effect.getTiming().delay,
+                reveal.effect.getTiming().duration, !!trace, main.inert, getComputedStyle(overlay).pointerEvents];
+        });
+        assert.deepEqual(timing, ['docking', 850, 760, 300, true, false, 'none']);
+        await slow.locator('button').focus();
+        assert.equal(await slow.locator('button').evaluate(button => document.activeElement === button), true);
+        assert.equal(await slow.locator('section').evaluate(section => getComputedStyle(section).opacity), '1');
+        assert.equal(await slow.locator('main').getAttribute('data-launch-docking'), null);
+        const effects = await slow.evaluate(async () => {
+            const motion = await import('/js/core-dialog.js');
+            motion.setSystemMotion(false);
+            motion.syncMotion(false);
+            const before = document.getAnimations().length;
+            document.querySelector('main').dataset.motionSurface = 'history';
+            motion.syncMotion(false);
+            return [before, document.getAnimations().length];
+        });
+        assert.deepEqual(effects, [0, 1], 'startup suppresses only the duplicate initial group reveal');
+        await slow.reload();
+        await assertStaticLoading(slow);
+        await ready(slow);
+        assert.equal(await slow.locator('main').getAttribute('data-launch-entrance'), null);
+        await slow.close();
+
+        const fast = await open(browser, { early: true });
+        await fast.locator('#launch-wordmark[data-phase="docking"]').waitFor();
+        await fast.evaluate(() => document.fonts.ready);
+        const coordinates = await fast.locator('#launch-wordmark').evaluate(overlay => {
+            const animation = overlay.getAnimations()[0];
+            animation.pause();
+            animation.currentTime = 849;
+            return ['name', 'icon'].map((part, index) => {
+                const target = document.querySelector('.app-wordmark-' + part).getBoundingClientRect();
+                const source = overlay.querySelector(index ? '.launch-actor' : '.launch-name').getBoundingClientRect();
+                return [Math.abs(source.x + source.width / 2 - target.x - target.width / 2),
+                    Math.abs(source.y + source.height / 2 - target.y - target.height / 2)];
+            });
+        });
+        assert.ok(coordinates.flat().every(delta => delta < 1), `shared endpoint geometry ${coordinates}`);
+        await fast.evaluate(() => window.dispatchEvent(new CustomEvent('loop-launch-motion', { detail: 'reduce' })));
+        assert.equal(await fast.locator('section').evaluate(section => getComputedStyle(section).opacity), '1');
+        assert.equal(await fast.locator('main').getAttribute('data-launch-docking'), null);
+        await fast.close();
+
+        for (const options of [{ reducedMotion: 'reduce' }, { supported: false }, { url: '/' }, { nativeInterrupted: true }]) {
+            const page = await open(browser, options);
+            if (options.nativeInterrupted) {
+                await page.locator('#launch-wordmark[data-phase="tracing"]').waitFor();
+                await page.evaluate(() => window.dispatchEvent(new CustomEvent('loop-launch-motion', { detail: 'reduce' })));
+            }
+            await assertStaticLoading(page);
+            await ready(page);
+            assert.equal(await page.locator('main').getAttribute('data-launch-entrance'), null);
+            assert.equal(await page.locator('section').evaluate(section => getComputedStyle(section).opacity), '1');
+            await page.close();
+        }
+
+        const different = await open(browser);
+        await ready(different, 'run');
+        assert.equal(await different.locator('main').getAttribute('data-launch-entrance'), null);
+        await different.close();
+
+        const header = await open(browser, { url: '/' });
+        await ready(header);
+        const positions = await header.locator('.app-header').evaluate(bar => {
+            document.documentElement.style.fontSize = '200%';
+            const brand = bar.querySelector('.app-wordmark');
+            const initial = brand.getBoundingClientRect();
+            const settings = document.createElement('button');
+            settings.textContent = 'Settings';
+            bar.append(settings);
+            const active = brand.getBoundingClientRect();
+            return { initial: [initial.x, initial.y], active: [active.x, active.y],
+                brandHeight: active.height, actionHeight: settings.getBoundingClientRect().height };
+        });
+        assert.ok(positions.actionHeight > positions.brandHeight, '200% Settings action grows beyond the wordmark slot');
+        assert.deepEqual(positions.active, positions.initial, 'taller Settings action leaves the wordmark anchored');
+        await header.close();
+        console.log('PASS: launch trace and fast readiness, shared dock and reveal overlap, early focus, single first entrance, reload, motion fallbacks and 200% wordmark alignment');
+    } finally {
+        await browser.close();
+    }
+})().catch(error => { console.error(error); process.exitCode = 1; });

@@ -20,6 +20,7 @@ public sealed class HealthRationaleActivity : Activity
             return;
         }
 
+        LaunchWordmark.MarkUiOpened();
         var view = new global::Android.Webkit.WebView(this);
         view.Settings.JavaScriptEnabled = true;
         view.Settings.BlockNetworkLoads = true;

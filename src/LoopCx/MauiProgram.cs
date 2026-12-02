@@ -19,7 +19,15 @@ internal sealed class App : Application
 {
     protected override Window CreateWindow(IActivationState? activationState)
     {
-        var view = new BlazorWebView { HostPage = "wwwroot/index.html" };
+        var view = new BlazorWebView
+        {
+            HostPage = "wwwroot/index.html",
+            StartPath = LaunchWordmark.TakeStartPath()
+        };
+        view.BlazorWebViewInitialized += (_, args) =>
+        {
+            args.WebView.SetBackgroundColor(global::Android.Graphics.Color.Rgb(17, 17, 17));
+        };
         view.HandlerChanged += (_, _) =>
         {
             if (view.Handler?.PlatformView is global::Android.Webkit.WebView webView)

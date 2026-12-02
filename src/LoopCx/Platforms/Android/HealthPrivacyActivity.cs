@@ -12,6 +12,7 @@ public sealed class HealthPrivacyActivity : Activity
 {
     protected override void OnCreate(Bundle? savedInstanceState)
     {
+        LaunchWordmark.MarkUiOpened();
         base.OnCreate(savedInstanceState);
         var view = new global::Android.Webkit.WebView(this);
         view.Settings.JavaScriptEnabled = true;

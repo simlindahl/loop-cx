@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Privacy and data use</title>
+  <link rel="stylesheet" href="wordmark.css">
   <style>
     @font-face {
       font-family: "Space Grotesk";
@@ -34,9 +35,13 @@
     }
 
     main {
-      padding: 28px 24px 32px;
-      max-width: 480px;
+      padding: 24px 24px 32px;
+      max-width: 48rem;
       margin-inline: auto;
+    }
+
+    main > :not(header) {
+      max-width: 432px;
     }
 
     header p {
@@ -100,7 +105,14 @@
 </head>
 <body>
   <main>
-    <header><p>LOOP Cx · Health Connect</p><h1>Privacy and data use</h1></header>
+    <header>
+      <div class="app-wordmark" role="img" aria-label="LOOP Cx">
+        <img class="app-wordmark-icon" src="loop-mark.svg" alt="" width="36" height="36">
+        <span class="app-wordmark-text" aria-hidden="true"><span class="app-wordmark-name">LOOP</span><small>Cx</small></span>
+      </div>
+      <p>Health Connect</p>
+      <h1>Privacy and data use</h1>
+    </header>
     <section>
       <h2>Where your data goes</h2>
       <p>Your recording stays in LOOP Cx's local app storage. When you enable this integration and grant the required access, LOOP Cx writes eligible running sessions, distance and heart-rate samples to Android Health Connect. It does not read other apps' records. This integration does not send your route coordinates, plan or targets to Health Connect, and adds no LOOP Cx server or account.</p>

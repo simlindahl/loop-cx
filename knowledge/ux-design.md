@@ -156,6 +156,20 @@ When an app destination or dismissible dialog owns Back, an Android edge gesture
 
 Acceptance for [#149](https://github.com/simlindahl/loop-cx/issues/149): in Android gesture navigation, open a saved run and its split details. Swipe inward from either edge to return one level to the same run and restore its opener. Repeat through nested Settings and a dismissible dialog. When a workout is active, Back from an in-app destination returns to the same workout without changing its state. Test the real root and native Back button as well.
 
+## Launch wordmark revision 17
+
+Use the approved lime loop mark and compact LOOP Cx wordmark at a shared top-left safe-area position in every app-owned destination. Keep the destination title and actions distinct and avoid duplicate brand announcements. Use the same static wordmark on the app-owned Health Connect privacy Activity. Android-owned permission, share, launcher and splash surfaces retain their system contracts. The [source-bound revision 17 decision](../design/decision.md#launch-wordmark-revision-17-approval) governs the choreography.
+
+Only a cold app-icon launch eligible for the first UI in that process plays the introduction. On the first app-owned loading frame show the icon and centered LOOP on plain Basalt. Trace the outline around LOOP and let it hold while the app is loading. Let the actual first destination readiness trigger the shared Bézier movement of the traced icon and name into the upper-left wordmark. Start the 300 ms content reveal 90 ms before the synchronized end of the landing, continuing seamlessly across the handoff. A fast readiness may shorten the loading trace or hold. View readiness must not wait on a decorative timer or completion event. Preserve standard Android system splash behavior.
+
+Use the existing system motion preference and the CSS reduced-motion preference. While preference is unknown, or without the required animation support, use the static presentation. Reduced motion keeps a static loading brand and reveals the already-ready view immediately. Do not retry the animation after suppression, warm reopen, navigation, configuration recreation or an active workout, notification or deep-link entry. Avoid moving focus for decoration. The normal destination becomes usable at readiness and focus or interaction can complete its visual reveal.
+
+Acceptance for [#148](https://github.com/simlindahl/loop-cx/issues/148):
+
+1. Cold-launch through the app icon. Observe the app-owned Basalt loading frame, trace, shared Bézier landing and late content reveal. Compare the final geometry at standard and 200% Android text. The icon and name arrive together and the first view responds while the visual reveal completes.
+2. Navigate Training, active and paused Core, History and saved details, Settings and Ghost. Verify one compact wordmark across destinations and the same static wordmark in the separate privacy Activity. Warm reopen, notification and deep-link entry, rotation and font or motion configuration changes do not replay the intro or disrupt a recording.
+3. Disable motion before launch and during an eligible run of the intro. At readiness, the static version exposes the same content and controls. Verify keyboard and TalkBack focus remains with the owning view and that ordinary Android Back is retained.
+
 ## Approved motion and interaction system
 
 Simon approved **all studies 01–07 and their proposed values** on 13 November 2026 in [#62](https://github.com/simlindahl/loop-cx/issues/62). This supersedes the earlier recommendation to start with only 01–02; the other patterns are approved implementation scope, not merely optional reference. [Design decision](../design/decision.md#motion-studies-0107--13-november-2026) records that approval. Apply each pattern to its real owning operation/view; a missing surface remains a delivery dependency, not permission to fabricate a screen or success state.
