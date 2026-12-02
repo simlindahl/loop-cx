@@ -2,6 +2,8 @@ using Android.App;
 using Android.Content;
 using Android.Content.PM;
 using Android.OS;
+using AndroidX.Activity;
+using LoopCx.Features.StartRun;
 
 namespace LoopCx;
 
@@ -10,12 +12,19 @@ namespace LoopCx;
 public sealed partial class MainActivity : MauiAppCompatActivity
 {
     private AndroidMotionPreference? motionPreference;
+    private AppBackCallback? appBack;
 
     internal global::Android.Webkit.WebView? AppWebView { get; set; }
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+
+        appBack = new AppBackCallback();
+        OnBackPressedDispatcher.AddCallback(this, appBack);
+        CoreDialogNavigation.AvailabilityChanged += RefreshAppBack;
+        RefreshAppBack();
+
         if (global::Android.App.Application.Context.ContentResolver is { } resolver)
             motionPreference = new AndroidMotionPreference(resolver);
         try { _ = RunJournal.Shared; }
@@ -41,6 +50,11 @@ public sealed partial class MainActivity : MauiAppCompatActivity
 
     protected override void OnDestroy()
     {
+        CoreDialogNavigation.AvailabilityChanged -= RefreshAppBack;
+        appBack?.Remove();
+        appBack?.Dispose();
+        appBack = null;
+
         CloseRouteMap();
         AppWebView = null;
         CancelHeartRateSelection();
@@ -48,6 +62,25 @@ public sealed partial class MainActivity : MauiAppCompatActivity
         motionPreference?.Stop();
         motionPreference = null;
         base.OnDestroy();
+    }
+
+    private void RefreshAppBack()
+    {
+        RunOnUiThread(() =>
+        {
+            if (appBack is { } callback)
+            {
+                callback.Enabled = CoreDialogNavigation.Close is not null;
+            }
+        });
+    }
+
+    private sealed class AppBackCallback() : OnBackPressedCallback(false)
+    {
+        public override void HandleOnBackPressed()
+        {
+            CoreDialogNavigation.Close?.Invoke();
+        }
     }
 
     public override bool OnKeyDown(global::Android.Views.Keycode keyCode, global::Android.Views.KeyEvent? e)

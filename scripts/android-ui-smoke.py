@@ -299,9 +299,10 @@ try:
     button(reachable_button("active-history-nav", "History"), "History", tap=True)
     capture("active-history", "Your work, kept local.")
     assert snapshot()["Id"] == run_id and snapshot()["Paused"], "History must preserve the active paused service"
-    button(reachable_button("history-training-nav", "Training"), "Training", tap=True)
-    capture("active-history-return", "Resume")
-    assert snapshot()["Id"] == run_id and snapshot()["Paused"], "Returning to Training must keep the same active run"
+    reachable_button("history-training-nav", "Training")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    capture("active-history-system-back", "Resume")
+    assert snapshot()["Id"] == run_id and snapshot()["Paused"], "System Back must keep the same paused run"
     adb("shell", "settings", "put", "system", "font_scale", "2.0")
     open_app()
     scroll_to_top()
@@ -346,8 +347,9 @@ try:
     saved_row = reachable_button("finished-history-saved-run", "C1.2", latest_completed_run=True)
     button(saved_row, "C1.2", tap=True, latest_completed_run=True)
     reachable_text("history-c1-heart-rate", "HR by interval")
-    button(reachable_button("history-c1-back", "← History"), "← History", tap=True)
-    capture("c1-history-return", "Your work, kept local.")
+    reachable_button("history-c1-back", "← History")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    capture("c1-history-system-back", "Your work, kept local.")
     button(reachable_button("saved-history-training", "Training"), "Training", tap=True)
     large_idle = capture("idle-large-text", "Start C1.2")
     reachable_button("idle-large-c1", "Start C1.2")
