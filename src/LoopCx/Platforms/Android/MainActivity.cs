@@ -43,7 +43,7 @@ public sealed partial class MainActivity : MauiAppCompatActivity
         RouteMapWebView = null;
         CancelHeartRateSelection();
         CompleteHealthWrite();
-        motionPreference?.Dispose();
+        motionPreference?.Stop();
         motionPreference = null;
         base.OnDestroy();
     }

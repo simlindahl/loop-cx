@@ -46,17 +46,18 @@ internal sealed class AndroidMotionPreference : ContentObserver
 
     internal static void Refresh() => Changed?.Invoke();
 
-    public override void OnChange(bool selfChange) => Refresh();
-
-    protected override void Dispose(bool disposing)
+    public override void OnChange(bool selfChange)
     {
-        if (disposing && registered)
-        {
-            registered = false;
-            try { resolver.UnregisterContentObserver(this); }
-            catch (Java.Lang.RuntimeException) { }
-        }
+        if (registered) Refresh();
+    }
 
-        base.Dispose(disposing);
+    internal void Stop()
+    {
+        if (!registered) return;
+
+        // Android can already have an OnChange queued. Keep its Java peer valid until GC.
+        registered = false;
+        try { resolver.UnregisterContentObserver(this); }
+        catch (Java.Lang.RuntimeException) { }
     }
 }

@@ -55,30 +55,47 @@ h3 {
     margin-top: 16px;
 }
 
-.phase-progress {
-    display: block;
-    width: 100%;
+.phase-progress-track {
+    position: relative;
     height: .45rem;
     margin-block: .75rem 1rem;
-    border: 0;
+    overflow: hidden;
     border-radius: 1rem;
     background: var(--cx-line);
-    accent-color: var(--cx-text);
 }
 
-.phase-progress::-webkit-progress-bar {
-    border-radius: inherit;
-    background: var(--cx-line);
+.phase-progress {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    appearance: none;
+    border: 0;
+    background: transparent;
 }
 
+.phase-progress::-webkit-progress-bar,
 .phase-progress::-webkit-progress-value {
-    border-radius: inherit;
-    background: var(--cx-text);
+    background: transparent;
 }
 
 .phase-progress::-moz-progress-bar {
+    background: transparent;
+}
+
+.phase-progress-fill {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
     border-radius: inherit;
     background: var(--cx-text);
+    transform: scaleX(var(--phase-progress-ratio));
+    transform-origin: left center;
+    transition: none;
+}
+
+:root[data-system-motion="full"] .phase-progress-track[data-paused="false"] .phase-progress-fill {
+    transition: transform var(--cx-motion-standard) var(--cx-motion-ease);
 }
 
 .held-pace {
