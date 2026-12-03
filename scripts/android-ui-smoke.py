@@ -422,8 +422,13 @@ try:
     capture("discard-failed-owner-retained", "The workout could not be discarded. Try again.")
     assert snapshot()["Id"] == discard_owner["Id"] and snapshot()["Paused"]
     adb("shell", "am", "start", "-n", PACKAGE + "/.MainActivity", "--es", "loop-command", "core-end-failure-off")
+    discard_process = adb("shell", "pidof", PACKAGE)
     button(reachable_button("discard-retry", "Retry Discard"), "Retry Discard", tap=True)
     capture("discard-committed-training", "Start Easy")
+    # The retired workout's native clock may still have a queued callback.
+    time.sleep(2.2)
+    assert adb("shell", "pidof", PACKAGE) == discard_process, "The same app process survives discarded workout ticks"
+    capture("discard-settled-training", "Start Easy")
 
     button(reachable_button("early-start-easy", "Start Easy"), "Start Easy", tap=True)
     early_owner = wait_snapshot(lambda s: s["Id"] not in (run_id, c2["Id"], race["Id"], discard_owner["Id"]) and s["Phase"] == "Work")

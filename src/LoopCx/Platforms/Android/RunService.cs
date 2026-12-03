@@ -442,6 +442,7 @@ public sealed partial class RunService : Service, ILocationListener
 
         discarded = true;
         if (tick is not null) handler?.RemoveCallbacks(tick);
+        tick = null;
         StopHeartRateSource();
         audio?.Cancel();
         session = null;
@@ -522,9 +523,15 @@ public sealed partial class RunService : Service, ILocationListener
     private void Tick()
     {
         if (ghost is not null) { TickGhost(); return; }
-        if (!session!.IsFinished) AdvanceClock();
+
+        if (discarded || session is null)
+        {
+            return;
+        }
+
+        if (!session.IsFinished) AdvanceClock();
         Publish();
-        if (!session.IsFinished) handler!.PostDelayed(tick!, 1000);
+        if (session is { IsFinished: false } && tick is not null) handler!.PostDelayed(tick, 1000);
     }
 
     private void Publish(string? command = null, AutomaticMotionEvent? automaticEvent = null, HeartRateObservation? heartRateObservation = null, bool explicitRetry = false)
