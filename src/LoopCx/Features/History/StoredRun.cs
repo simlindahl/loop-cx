@@ -70,7 +70,7 @@ public static class StoredRunProjection
         var title = template?.ProtocolId switch
         {
             CoreTemplate.EasyProtocol => "C2.1 · Easy",
-            CoreTemplate.RaceProtocol => "C2.3 · Race",
+            CoreTemplate.RaceProtocol or CoreTemplate.HistoricalRaceProtocol => $"{template.ProtocolId} · Race",
             _ => template?.ProtocolId ?? template?.TemplateId ?? "Recorded run"
         };
         return new(row.Id, DateTimeOffset.TryParse(row.StartedUtc, CultureInfo.InvariantCulture, DateTimeStyles.None, out var utc) ? utc : null,
@@ -100,8 +100,11 @@ public static class StoredRunProjection
         var setup = stored.HeartRateSetup is { } heartRate ? heartRate.Deserialize<HeartRateSetup>() : null;
         if (setup?.Configuration?.Zones?.Any(static zone => zone is null) == true)
             throw new InvalidDataException("Malformed stored heart-rate zones.");
+        var race = GhostStoredSource.IsRaceSource(template, plan);
         if (plan?.Any(static phase => phase is null || !phase.IsValid) == true
-            || (plan?.Any(static phase => phase.EndsOnCommand) == true && !GhostStoredSource.IsRaceSource(template, plan))
+            || (plan?.Any(static phase => phase.EndsOnCommand) == true && !race)
+            || (template?.ProtocolId == CoreTemplate.RaceProtocol
+                && (!race || stored.OriginalPlan.Deserialize<TimedPhase[]>() is not [{ EndsOnCommand: true }]))
             || completed?.Any(static phase => phase is null || phase.Plan is null || phase.ActiveTime < TimeSpan.Zero) == true)
         {
             throw new InvalidDataException("Malformed stored phase plan.");
@@ -132,7 +135,7 @@ public static class StoredRunProjection
         }
         return new(summary, statistics?.Main, Duration(checkpoint, "MainActiveTime"), elapsed, mainElapsed,
             CompletedTime(completed, plan, RunPhase.Warmup), CompletedTime(completed, plan, RunPhase.Cooldown), plan, template?.Targets, setup?.Configuration?.Zones)
-        { Measurements = StoredMeasurementProjection.Read(stored.Checkpoint, setup?.Configuration), IsContinuousGhostSource = GhostStoredSource.IsRaceSource(template, plan) };
+        { Measurements = StoredMeasurementProjection.Read(stored.Checkpoint, setup?.Configuration), IsContinuousGhostSource = race };
     }
 
     private static TimeSpan? CompletedTime(CompletedPhase[]? phases, TimedPhase[]? plan, RunPhase kind)

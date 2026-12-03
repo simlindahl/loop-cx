@@ -164,6 +164,12 @@ In the live view for a timed Core session, End workout opens a dismissible dialo
 
 Acceptance for [#147](https://github.com/simlindahl/loop-cx/issues/147): at standard and 200% Android text, inspect Work and Training and exercise all three choices from active and paused Work. Verify focus restoration and unchanged run on Back. Verify that only explicit, confirmed discard removes the current run, and that Save opens Ended early only after local persistence. Exercise a recoverable failure for each terminal action and check that Retry completes the same operation without false success. Race Finish and Ghost retain their existing paths.
 
+## C2 chooser revision 11
+
+Use the [approved study](../design/decision.md#c2-chooser-revision-11-approval) for one C2 Training card, defaulting to Easy, and one Change action for its variants under Workout options. Apply changes the card and its eligible actions, and Start runs that variant. Cancel and Android Back keep the prior selection and return focus to Change. Keep one compact row per workout group. Place detailed settings and shortcut management in More options, with History and Ghost Run still reachable. Easy settings and Race behavior remain separate as specified in the [workout contract](running-workouts.md#steady-protocols-and-manual-race-finish).
+
+Acceptance for [#150](https://github.com/simlindahl/loop-cx/issues/150): at standard and 200% Android text, select Race and apply, confirm that only one C2 card remains and Start begins a C2.2 session with a running elapsed clock and manual Finish. Return to Training, open the chooser, then choose Easy and cancel. Check that Race remains selected and focus returns to Change. Choose and apply Easy, then confirm Start uses its own timed duration and that its settings were retained.
+
 ## Launch wordmark revision 17
 
 The [revision 22 timing](#launch-timing-revision-22) supersedes the opening timing below.

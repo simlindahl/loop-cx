@@ -436,8 +436,21 @@ def read_export(path):
     manual = original_plan == [manual_work]
     if any(value == manual_work for value in original_plan) and not manual:
         raise ValueError("Manual-finish Work must be the only original phase")
-    if manual != ((run["template"] or {}).get("ProtocolId") == "C2.3"):
-        raise ValueError("Manual-finish Work requires frozen C2.3 Race identity")
+    template = run["template"] or {}
+    protocol = template.get("ProtocolId")
+    if manual != (protocol in ("C2.2", "C2.3")):
+        raise ValueError("Manual-finish Work requires a frozen C2.2 or C2.3 Race identity")
+    if protocol == "C2.2":
+        targets = template.get("Targets")
+        if (template.get("TemplateId") != "C2" or template.get("Category") != "continuous"
+                or type(template.get("TemplateRevision")) is not int or template["TemplateRevision"] != 3
+                or type(template.get("ProtocolRevision")) is not int or template["ProtocolRevision"] != 1
+                or any(template.get(key) is not None for key in
+                       ("IntendedHeartRateZone", "ResolvedWarmupCooldown", "ShortcutId", "ShortcutName"))
+                or (targets is not None and (not isinstance(targets, dict) or type(targets.get("Mode", 0)) is not int
+                                             or targets.get("Mode", 0) != 0 or targets.get("Work") is not None
+                                             or targets.get("Recovery") is not None))):
+            raise ValueError("C2.2 Race metadata must describe an untargeted, unprescribed workout")
     if manual and (decoded["resolvedPlan"] != original_plan or decoded["snapshot"]["RemainingSeconds"] is not None):
         raise ValueError("Race must preserve the manual-finish plan without a countdown")
     for rows, key in ((run["events"], "sequence"), (run["locations"], "snapshotOrder"), (run["heartRate"], "sequence")):

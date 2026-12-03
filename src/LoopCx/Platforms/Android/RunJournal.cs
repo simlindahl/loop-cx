@@ -163,7 +163,7 @@ public sealed class RunJournal : SQLiteOpenHelper
         using var source = ReadableDatabase!.RawQuery("SELECT template_metadata FROM runs WHERE id = ? AND status = 'finished'", [sourceId.ToString()])!;
         if (!source.MoveToFirst()) throw new ArgumentException("Missing synthetic Race source.");
         var template = JsonSerializer.Deserialize<CoreTemplate>(source.GetString(0) ?? "null");
-        if (template?.ProtocolId != CoreTemplate.RaceProtocol || template.Source != GhostSyntheticSourceFixture.Label)
+        if (template?.Source != GhostSyntheticSourceFixture.Label || !CoreTemplate.IsRaceProtocol(template.ProtocolId))
             throw new ArgumentException("Only the explicitly labelled synthetic Race source is eligible.");
         SetSaveFailureForProbe(runId, enabled);
     }

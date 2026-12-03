@@ -77,6 +77,16 @@ internal static class GhostStoredSourceChecks
         Require(JsonSerializer.Serialize(fixture) == JsonSerializer.Serialize(LoopCx.GhostSyntheticSourceFixture.Create(fixtureState.Id)),
             "The native fixture freezes exact deterministic checkpoint/raw/event bytes for identical retry.");
         var source = Source(true, true);
+        var historical = source with { Template = JsonSerializer.SerializeToElement(race.Template with { ProtocolId = "C2.3" }) };
+        var historicalEvidence = GhostSourceEvidenceCodec.Read(GhostStoredSource.Capture(historical, "Historical Race").RawJson);
+        Require(historicalEvidence.Template?.GetProperty("ProtocolId").GetString() == "C2.3"
+            && StoredRunProjection.Detail(historical, null).Summary.Name == "C2.3 · Race"
+            && StoredRunProjection.Detail(source, null).Summary.Name == "C2.2 · Race",
+            "New and historical Race details and Ghost archives retain the exact frozen protocol.");
+        Require(!GhostStoredSource.IsRaceSource(race.Template with { ProtocolRevision = null }, plan)
+            && !GhostStoredSource.IsRaceSource(race.Template with { IntendedHeartRateZone = 2 }, plan)
+            && !GhostStoredSource.IsRaceSource(race.Template, CoreTemplate.Resolve(new(CoreTemplate.EasyProtocol), new()).Session.Plan),
+            "Race recognition requires frozen Race metadata and its one manual Work phase.");
         var before = ExportRunV2.Project(source);
 
         // Act

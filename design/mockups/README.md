@@ -60,6 +60,10 @@ The [revision 31 launch trace](launch-trace/index.html) with the finer monochrom
 
 The [revision 10 Work study](work-end/index.html) is approved for the compact Work surface, Training Settings gear and early-end confirmation. Its test data and playback controls are synthetic. See the [approval](../decision.md#work-and-early-end-revision-10-approval) and [owning UX specification](../../knowledge/ux-design.md#work-and-early-end-revision-10).
 
+## Approved C2 chooser reference
+
+The [revision 11 C2 study](c2-chooser/index.html) is approved for the one-card selection and compact workout options. See the [approval](../decision.md#c2-chooser-revision-11-approval) and [owning UX specification](../../knowledge/ux-design.md#c2-chooser-revision-11).
+
 ## Use during implementation
 
 1. Read the corresponding product requirement and choose a screen ID below.

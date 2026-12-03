@@ -47,6 +47,7 @@ public partial class StartRunPage
     private DotNetObjectReference<StartRunPage>? reference;
     private CoreStartRequest draftRequest = new("C1.2");
     private string draftProtocol = "C1.2";
+    private bool draftRaceSelected;
     private string draftCount = "5";
     private string draftDuration = "45";
     private CoreTargetMode targetMode;
@@ -131,6 +132,7 @@ public partial class StartRunPage
         }
     }
 
+    private string SelectedC2Title => statePreferences.RaceSelected ? "C2.2 · Race" : "C2.1 · Easy";
     private CoreStartRequest SelectedC1 => statePreferences.SelectedC1;
     private CoreProtocol SelectedProtocol => CoreProtocols.Find(statePreferences.SelectedProtocol);
     private CoreProtocol DraftProtocol => CoreProtocols.Find(draftRequest.ProtocolId);
@@ -145,6 +147,7 @@ public partial class StartRunPage
         "discard-core" => "Discard workout?",
         "audio" => "Audio coaching",
         "variant" => "Choose C1",
+        "variant-c2" => "Choose a C2 workout",
         "target" => $"Personalise · {draftRequest.ProtocolId}",
         "duration" => "Choose C2 duration",
         "settings" => "Warm-up and cool-down",
@@ -456,8 +459,6 @@ public partial class StartRunPage
         focusPending = RunService.Snapshot is null ? "start-heading" : "phase-heading";
     }
 
-    private Task StartRace() => Start(new(CoreTemplate.RaceProtocol));
-
     private async Task Start(CoreStartRequest request)
     {
         try
@@ -491,10 +492,22 @@ public partial class StartRunPage
         Open("variant", "change-c1");
     }
 
+    private void OpenC2Variant()
+    {
+        draftRaceSelected = statePreferences.RaceSelected;
+        Open("variant-c2", "change-c2");
+    }
+
+    private async Task SaveC2Variant()
+    {
+        if (Persist(current => current with { RaceSelected = draftRaceSelected }))
+            await CloseDialog();
+    }
+
     private void OpenDuration()
     {
         draftDuration = (statePreferences.C2Selection.ContinuousMinutes ?? 45).ToString(CultureInfo.InvariantCulture);
-        Open("duration", "change-c2");
+        Open("duration", "duration-c2");
     }
 
     private void OpenTarget(CoreStartRequest request, string trigger)

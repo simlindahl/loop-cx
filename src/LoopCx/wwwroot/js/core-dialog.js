@@ -275,7 +275,9 @@ export function open(opener, owner) {
     cancel = event => { event.preventDefault(); owner.invokeMethodAsync('DismissDialog'); };
     keys = event => {
         if (event.key !== 'Tab') return;
-        const controls = [...dialog.querySelectorAll('button, input, select')].filter(node => !node.disabled && !node.closest('[inert]') && node.getClientRects().length);
+        const controls = [...dialog.querySelectorAll('button, input, select')]
+            .filter(node => !node.disabled && !node.closest('[inert]') && node.getClientRects().length
+                && !node.matches('input[name="c2-variant"]:not(:checked)'));
         if (!controls.length) return;
         const first = controls[0], last = controls.at(-1), title = document.getElementById('core-dialog-title');
         if (event.shiftKey && (document.activeElement === first || document.activeElement === title)) { event.preventDefault(); last.focus(); }
