@@ -1,4 +1,5 @@
 const minimumOpeningDuration = 2000;
+const compositorHandoffAllowance = 250;
 const initialFrameDuration = 150;
 const traceDuration = 1750;
 const landingDuration = 850;
@@ -97,14 +98,14 @@ function startLaunch(app, overlay) {
     }
 
     function beginOpeningClock() {
-        // The decoded lockup gets a paint opportunity before its visible time counts.
+        // The decoded lockup gets a paint opportunity here. Native presentation can still lag the WebView clock.
         frame = window.requestAnimationFrame(() => {
             frame = window.requestAnimationFrame(() => {
                 traceTimer = window.setTimeout(trace, initialFrameDuration);
                 openingTimer = window.setTimeout(() => {
                     openingElapsed = true;
                     update();
-                }, minimumOpeningDuration);
+                }, minimumOpeningDuration + compositorHandoffAllowance);
             });
         });
     }
