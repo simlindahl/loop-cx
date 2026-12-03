@@ -15,13 +15,13 @@ function center(element) {
 function startLaunch(app, overlay) {
     const root = document.documentElement;
     const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const mark = overlay.querySelector('.launch-mark');
     const word = overlay.querySelector('.launch-name');
     const actor = overlay.querySelector('.launch-actor');
     const stroke = actor.querySelector('path');
     const controller = new AbortController();
     const animations = [];
     let training;
+    let lettering;
     let frame;
     let traceTimer;
     let openingTimer;
@@ -58,11 +58,17 @@ function startLaunch(app, overlay) {
         return animation;
     }
 
+    function wordWidthAt(tracking) {
+        const style = getComputedStyle(word);
+        const gap = tracking * Number.parseFloat(style.fontSize) - Number.parseFloat(style.letterSpacing);
+        return word.offsetWidth + word.textContent.length * gap;
+    }
+
     function sourceGeometry() {
         const stage = overlay.getBoundingClientRect();
-        const origin = { x: stage.x + stage.width / 2, y: stage.y + stage.height / 2, width: word.offsetWidth };
+        const origin = { x: stage.x + stage.width / 2, y: stage.y + stage.height / 2 };
         const size = actor.clientWidth;
-        const scale = (origin.width + 44) / (size * 48 / 108);
+        const scale = (wordWidthAt(.04) + 44) / (size * 48 / 108);
         const variables = {
             '--icon-from-x': `${origin.x - stage.x - size / 2}px`,
             '--icon-from-y': `${origin.y - stage.y - size / 2}px`,
@@ -81,13 +87,23 @@ function startLaunch(app, overlay) {
         }
 
         try {
-            sourceGeometry();
             overlay.dataset.phase = 'tracing';
+            sourceGeometry();
             const drawing = animate(stroke, [
                 { strokeDashoffset: 1, opacity: 0, offset: 0 },
                 { strokeDashoffset: .97, opacity: 1, offset: .045 },
                 { strokeDashoffset: 0, opacity: 1, offset: 1 }
             ], { duration: traceDuration, easing: launchEase });
+            lettering = animate(word, [
+                { opacity: 0, transform: 'scale(.96)', letterSpacing: '-.06em' },
+                { opacity: 1, transform: 'scale(1)', letterSpacing: '.04em' }
+            ], { duration: traceDuration, easing: launchEase });
+            const startTime = document.timeline.currentTime;
+            if (startTime !== null) {
+                drawing.startTime = startTime;
+                lettering.startTime = startTime;
+            }
+
             drawing.finished.then(() => {
                 traceComplete = true;
                 update();
@@ -98,7 +114,7 @@ function startLaunch(app, overlay) {
     }
 
     function beginOpeningClock() {
-        // The decoded lockup gets a paint opportunity here. Native presentation can still lag the WebView clock.
+        // Give the app-owned Basalt frame a paint opportunity. Native presentation can still lag the WebView clock.
         frame = window.requestAnimationFrame(() => {
             frame = window.requestAnimationFrame(() => {
                 traceTimer = window.setTimeout(trace, initialFrameDuration);
@@ -114,12 +130,13 @@ function startLaunch(app, overlay) {
         const { origin, size } = sourceGeometry();
         const targetWord = center(training.querySelector('.app-wordmark-name'));
         const targetIcon = center(training.querySelector('.app-wordmark-icon'));
-        if (!size || !origin.width || !targetWord.width || !targetIcon.width) return false;
+        const landingWidth = wordWidthAt(-.05);
+        if (!size || !landingWidth || !targetWord.width || !targetIcon.width) return false;
 
         const variables = {
             '--word-x': `${targetWord.x - origin.x}px`,
             '--word-y': `${targetWord.y - origin.y}px`,
-            '--word-scale': targetWord.width / origin.width,
+            '--word-scale': targetWord.width / landingWidth,
             '--icon-x': `${targetIcon.x - origin.x}px`,
             '--icon-y': `${targetIcon.y - origin.y}px`,
             '--icon-scale': targetIcon.width / size
@@ -146,6 +163,7 @@ function startLaunch(app, overlay) {
 
     function dock() {
         overlay.dataset.phase = 'docking';
+        lettering?.cancel();
         if (!fitLanding()) {
             finish();
             return;
@@ -230,9 +248,7 @@ function startLaunch(app, overlay) {
         app.inert = true;
         overlay.dataset.phase = 'opening';
         update();
-        mark.decode().then(() => {
-            if (!consumed) beginOpeningClock();
-        }, finish);
+        if (!consumed) beginOpeningClock();
     } catch {
         finish();
     }
@@ -249,7 +265,7 @@ function startEligibleLaunch() {
     const app = document.getElementById('app');
     const overlay = document.getElementById('launch-wordmark');
     if (!app || !overlay || !('inert' in app) || typeof overlay.animate !== 'function'
-        || typeof window.CSS?.registerProperty !== 'function') return;
+        || typeof window.CSS?.registerProperty !== 'function' || !CSS.supports('mask-composite', 'intersect')) return;
 
     // A native launch flag is granted only for an affirmative system motion preference.
     if (document.documentElement.dataset.systemMotion === 'pending') {

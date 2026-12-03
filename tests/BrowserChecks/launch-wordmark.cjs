@@ -18,8 +18,8 @@ async function open(browser, { url = '/?launch-wordmark=1', early = false, reduc
             const overlay = document.getElementById('launch-wordmark');
             const phase = overlay?.dataset.phase;
             if (phase === 'opening') {
-                const mark = overlay.querySelector('.launch-mark');
-                if (mark.naturalWidth && getComputedStyle(mark).visibility === 'visible') {
+                const word = overlay.querySelector('.launch-name');
+                if (Number(getComputedStyle(word).opacity) === 0 && word.getClientRects().length > 0) {
                     window.launchFrames.opening ??= performance.now();
                 }
             }
@@ -50,24 +50,38 @@ async function ready(page, surface = 'training') {
 }
 
 async function assertStaticLoading(page) {
-    const visible = await page.locator('.launch-mark').evaluate(async mark => {
-        await mark.decode();
-        return getComputedStyle(mark).visibility === 'visible' && mark.getClientRects().length > 0;
+    const visible = await page.locator('.launch-name').evaluate(word => {
+        return getComputedStyle(word).opacity === '1' && word.getClientRects().length > 0;
     });
-    assert.equal(visible, true, 'static mark remains visible while no destination is rendered');
+    assert.equal(visible, true, 'static LOOP text remains visible while no destination is rendered');
 }
 
 (async () => {
     const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || undefined });
     try {
         const fast = await open(browser, { early: true });
+        assert.equal(await fast.locator('#launch-wordmark img').count(), 0, 'app-owned opening has no separate static icon');
         await fast.locator('#launch-wordmark[data-phase="tracing"]').waitFor();
         const traceTiming = await fast.locator('.launch-actor path').evaluate(stroke => {
             const trace = stroke.getAnimations()[0].effect.getTiming();
             return [trace.duration, trace.easing];
         });
         assert.deepEqual(traceTiming, [1750, 'cubic-bezier(0.8, 0, 0.2, 1)']);
+        const signature = await fast.locator('.launch-name').evaluate(word => {
+            const art = word.closest('.launch-art');
+            const trace = art.querySelector('path').getAnimations()[0];
+            const lettering = word.getAnimations()[0];
+            const [head, tail] = lettering.effect.getKeyframes();
+            const mask = getComputedStyle(art);
+            return [lettering.startTime === trace.startTime, lettering.effect.getTiming().duration,
+                lettering.effect.getTiming().easing, head.opacity, head.transform, head.letterSpacing,
+                tail.opacity, tail.transform, tail.letterSpacing, /rgba\(0, 0, 0, 0\)/.test(mask.maskImage),
+                mask.maskImage.includes('0.667'), mask.maskComposite.includes('intersect'), art.getAnimations().length];
+        });
+        assert.deepEqual(signature, [true, 1750, 'cubic-bezier(0.8, 0, 0.2, 1)', '0', 'scale(0.96)', '-0.06em',
+            '1', 'scale(1)', '0.04em', true, true, true, 2]);
         await fast.locator('#launch-wordmark[data-phase="docking"]').waitFor();
+        assert.equal(await fast.locator('.launch-art').evaluate(art => getComputedStyle(art).maskImage), 'none');
         const timing = await fast.locator('main').evaluate(main => {
             const overlay = document.getElementById('launch-wordmark');
             const landing = overlay.getAnimations()[0].effect.getTiming();
@@ -112,10 +126,13 @@ async function assertStaticLoading(page) {
         await fast.close();
 
         const slow = await open(browser);
+        await slow.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
         await slow.locator('#launch-wordmark[data-phase="tracing"]').waitFor();
         await slow.locator('.launch-actor path').evaluate(stroke => stroke.getAnimations()[0].finished);
         await slow.waitForFunction(() => performance.now() - window.launchFrames.opening >= 2800);
         assert.equal(await slow.locator('#launch-wordmark').getAttribute('data-phase'), 'tracing');
+        assert.ok(await slow.locator('.launch-art').evaluate(art => getComputedStyle(art).maskImage !== 'none'));
+        assert.equal(await slow.locator('.launch-name').evaluate(word => getComputedStyle(word).opacity), '1');
         await ready(slow);
         assert.equal(await slow.locator('#launch-wordmark').getAttribute('data-phase'), 'docking', 'ready after the minimum docks immediately');
         await slow.evaluate(() => document.fonts.ready);
@@ -127,7 +144,7 @@ async function assertStaticLoading(page) {
                 const target = document.querySelector('.app-wordmark-' + part).getBoundingClientRect();
                 const source = overlay.querySelector(index ? '.launch-actor' : '.launch-name').getBoundingClientRect();
                 return [Math.abs(source.x + source.width / 2 - target.x - target.width / 2),
-                    Math.abs(source.y + source.height / 2 - target.y - target.height / 2)];
+                    Math.abs(source.y + source.height / 2 - target.y - target.height / 2), Math.abs(source.width - target.width)];
             });
         });
         assert.ok(coordinates.flat().every(delta => delta < 1), `shared endpoint geometry ${coordinates}`);
@@ -178,7 +195,7 @@ async function assertStaticLoading(page) {
         assert.ok(positions.actionHeight > positions.brandHeight, '200% Settings action grows beyond the wordmark slot');
         assert.deepEqual(positions.active, positions.initial, 'taller Settings action leaves the wordmark anchored');
         await header.close();
-        console.log('PASS: minimum opening, full trace, fast and slow readiness, shared dock, inert controls before reveal, focus, motion fallbacks, reload and 200% alignment');
+        console.log('PASS: synchronized lettering and trace, shared cuts, fast and slow readiness, unmasked dock, inert reveal, focus, motion fallbacks and 200% alignment');
     } finally {
         await browser.close();
     }
