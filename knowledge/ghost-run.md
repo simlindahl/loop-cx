@@ -11,14 +11,14 @@ title: Ghost Run
 <a id="omfattning-och-ingång"></a>
 ### Scope and entry point
 
-Ghost Run is a separate feature accessible from Training. After a completed C2.3 Race, the runner can choose Save route to Ghost Run in session details. Ghost Run uses English, Basalt, Space Grotesk and Material Icons. Use the [approved twenty-one-state reference](../design/mockups/ghost-run/index.html#ghost-routes) under its [decision and limits](../design/decision.md#ghost-layout-approval); the matching older gallery examples are historical context.
+Ghost Run is a separate feature accessible from Training. After a completed C2.2 or historical C2.3 Race, the runner can choose Save route to Ghost Run in session details. Ghost Run uses English, Basalt, Space Grotesk and Material Icons. Use the [approved twenty-one-state reference](../design/mockups/ghost-run/index.html#ghost-routes) under its [decision and limits](../design/decision.md#ghost-layout-approval); the matching older gallery examples are historical context.
 
 <a id="race-identity-and-applicability"></a>
 #### Race identity and applicability
 
 Ghost Run is a competitive activity separate from Core/Cx conditioning. Starting, executing, displaying, recording and exporting a race must identify Ghost Run, its route/version and frozen reference/race rules. Do not use C2/Zone 2, an easy-run purpose, RPE 4 or a Core template revision as race identity. RPE and optional pace/HR-zone targets are not applicable: neither ask for nor display them. Represent that explicitly as null/absent under the versioned contract, never RPE 0 or a fabricated C2 template. Measured pace/HR remain valid measurements, distinct from training targets.
 
-A Ghost race uses a stored route while keeping its own activity identity. New route capture from History requires a finished C2.3 Race Main with supported contiguous geometry. Easy, historic C2 recordings without an archived route, and interval workouts cannot create new routes. Already archived C2 routes, source evidence, and references remain readable under their frozen rules. A captured C2.3 time trial becomes a comparison reference only with verified elapsed and route-completion evidence. A Race whose first or last GPS fix leaves an unmeasured tail can save supported geometry without supplying an opponent. Run the saved route to establish a first verified comparison. Pauses count toward source elapsed time; a pause-induced break or any genuine GPS gap that prevents contiguous geometry blocks a new route. Preserve source metadata and raw data.
+A Ghost race uses a stored route while keeping its own activity identity. New route capture from History requires a finished C2.2 or historical C2.3 Race Main with supported contiguous geometry. Easy, historic C2 recordings without an archived route, and interval workouts cannot create new routes. Already archived C2 routes, source evidence, and references remain readable under their frozen rules. A captured eligible Race time trial becomes a comparison reference only with verified elapsed and route-completion evidence. A Race whose first or last GPS fix leaves an unmeasured tail can save supported geometry without supplying an opponent. Run the saved route to establish a first verified comparison. Pauses count toward source elapsed time; a pause-induced break or any genuine GPS gap that prevents contiguous geometry blocks a new route. Preserve source metadata and raw data.
 
 <a id="spara-och-välja-rutt"></a>
 ### Save and select a route
@@ -102,7 +102,7 @@ Tie all callbacks and native draw updates to the current owner, route identity a
 
 | Test | Expected result |
 |---|---|
-| Capture a finished C2.3 Race | Supported continuous Main geometry can be saved. Verified completion supplies an initial comparison. An unknown start/finish tail can leave the route without an opponent. A real GPS gap blocks capture. |
+| Capture a finished C2.2 or historical C2.3 Race | Supported continuous Main geometry can be saved. Verified completion supplies an initial comparison. An unknown start/finish tail can leave the route without an opponent. A real GPS gap blocks capture. |
 | Save a route from Easy, intervals, or a historical C2 run without a saved route | No route-capture action; the capture service also rejects the attempt. |
 | Reopen and race an already archived C2 route | Legacy source evidence and references remain readable. The new attempt identifies Ghost Run with its actual route/version and frozen reference; RPE and optional pace/zone targets do not apply. |
 | Year best 27:30 in 2026, PB 26:40 in 2025 | Select the correct recording for each mode. Clearly label one record holding both. No pacer or arbitrary attempt selection. |
@@ -122,7 +122,7 @@ Deliver small vertical slices: route storage/record selection, deterministic pla
 
 ### Stored continuous source bridge · version 2
 
-The integrated path starts at a durably Saved C2.3 Race and continues through Save route to Ghost Run, the stored route catalogue/detail and the service-owned Ghost race. Frozen source template/protocol/category and applied phase facts establish capture eligibility. Missing clock/local-zone provenance or insufficient route geometry have concrete save-blocking reasons. The original bridge supported historical C2 as a source; its archived envelopes remain readable.
+The integrated path starts at a durably Saved C2.2 or historical C2.3 Race and continues through Save route to Ghost Run, the stored route catalogue/detail and the service-owned Ghost race. Frozen source template/protocol/category and applied phase facts establish capture eligibility. Missing clock/local-zone provenance or insufficient route geometry have concrete save-blocking reasons. The original bridge supported historical C2 as a source; its archived envelopes remain readable.
 
 A stored-source bridge has its own explicit version2. Geometry still derives from actual supported main-route evidence under one frozen technical capture policy; the full source attempt uses effective Main start/end elapsed, including pauses and unobserved tails. Progress is relative to that actual Main start, not normalized to the first GPS receipt. The historical first/last-GPS ObservedSpan contract remains version1 and is not silently reinterpreted. Preserve all source callbacks in their original stored order with raw coordinates/clocks/accuracy and available assessment/continuity provenance. A versioned derivation may exclude an explicitly ignored duplicate from geometry, but never remove/reorder it in archived source evidence. History's filtered StoredRoute/map links do not supply the complete raw evidence and are not Ghost verification.
 
