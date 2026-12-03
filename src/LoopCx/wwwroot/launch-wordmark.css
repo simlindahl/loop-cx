@@ -15,7 +15,7 @@
 }
 
 #app:empty + .launch-wordmark,
-.launch-wordmark[data-phase="docking"] {
+.launch-wordmark[data-phase] {
     display: grid;
 }
 
@@ -67,11 +67,11 @@
     rotate: 35deg;
 }
 
-.launch-wordmark[data-phase] .launch-mark {
+.launch-wordmark:is([data-phase="tracing"], [data-phase="docking"]) .launch-mark {
     visibility: hidden;
 }
 
-.launch-wordmark[data-phase] .launch-actor {
+.launch-wordmark:is([data-phase="tracing"], [data-phase="docking"]) .launch-actor {
     visibility: visible;
 }
 

@@ -28,6 +28,8 @@ The [revision 7 study](saved-run-readability/index.html) governs time- and dista
 
 The [revision 17 study](launch-wordmark/index.html) shows the shared compact wordmark, loading trace, synchronized landing and late first-view reveal. The [approval and reviewed source identity](../decision.md#launch-wordmark-revision-17-approval) and [runtime acceptance](../../knowledge/ux-design.md#launch-wordmark-revision-17) distinguish the synthetic browser playback from actual Android readiness. Other workout proposals shown in the study have their own approval paths.
 
+The [revision 22 timing study](launch-timing/index.html) is approved for the slower first screen, trace and shared landing curve. Its selectable load times are synthetic. See the [approval](../decision.md#launch-timing-revision-22-approval) and [runtime criteria](../../knowledge/ux-design.md#launch-timing-revision-22).
+
 ## Approved live-measurements reference
 
 The [live-measurements study](live-metrics/index.html) is the approved visual direction under its [source-bound decision](../decision.md#live-measurement-motion-approval). Its [scope notes](live-metrics/decision-notes.md) distinguish selected heart/pace presentation from uncalibrated comparison and animation parameters. Only outside-phone review text is normalized to English; phone content and behavior are preserved. It uses synthetic values, existing local fonts and no sensors or storage. This does not establish native/physical acceptance or release the reader hold.

@@ -12,6 +12,22 @@ const mime = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css
 async function open(browser, { url = '/?launch-wordmark=1', early = false, reducedMotion = 'no-preference', supported = true } = {}) {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion });
     if (!supported) await page.addInitScript(() => { Element.prototype.animate = undefined; });
+    await page.addInitScript(() => {
+        window.launchFrames = {};
+        function record() {
+            const overlay = document.getElementById('launch-wordmark');
+            const phase = overlay?.dataset.phase;
+            if (phase === 'opening') {
+                const mark = overlay.querySelector('.launch-mark');
+                if (mark.naturalWidth && getComputedStyle(mark).visibility === 'visible') {
+                    window.launchFrames.opening ??= performance.now();
+                }
+            }
+            if (phase === 'tracing' || phase === 'docking') window.launchFrames[phase] ??= performance.now();
+            if (!window.launchFrames.docking) requestAnimationFrame(record);
+        }
+        requestAnimationFrame(record);
+    });
     await page.route('http://loop.test/**', route => {
         const name = new URL(route.request().url()).pathname.slice(1) || 'index.html';
         if (name === '_framework/blazor.webview.js') {
@@ -44,23 +60,43 @@ async function assertStaticLoading(page) {
 (async () => {
     const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || undefined });
     try {
-        const slow = await open(browser);
-        await slow.locator('#launch-wordmark[data-phase="tracing"]').waitFor();
-        await ready(slow);
-        const timing = await slow.locator('main').evaluate(main => {
-            const overlay = document.getElementById('launch-wordmark');
-            const landing = overlay.getAnimations()[0];
-            const reveal = main.querySelector('section').getAnimations()[0];
-            const trace = overlay.querySelector('path').getAnimations()[0];
-            return [overlay.dataset.phase, landing.effect.getTiming().duration, reveal.effect.getTiming().delay,
-                reveal.effect.getTiming().duration, !!trace, main.inert, getComputedStyle(overlay).pointerEvents];
+        const fast = await open(browser, { early: true });
+        await fast.locator('#launch-wordmark[data-phase="tracing"]').waitFor();
+        const traceTiming = await fast.locator('.launch-actor path').evaluate(stroke => {
+            const trace = stroke.getAnimations()[0].effect.getTiming();
+            return [trace.duration, trace.easing];
         });
-        assert.deepEqual(timing, ['docking', 850, 760, 300, true, false, 'none']);
-        await slow.locator('button').focus();
-        assert.equal(await slow.locator('button').evaluate(button => document.activeElement === button), true);
-        assert.equal(await slow.locator('section').evaluate(section => getComputedStyle(section).opacity), '1');
-        assert.equal(await slow.locator('main').getAttribute('data-launch-docking'), null);
-        const effects = await slow.evaluate(async () => {
+        assert.deepEqual(traceTiming, [1750, 'cubic-bezier(0.8, 0, 0.2, 1)']);
+        await fast.locator('#launch-wordmark[data-phase="docking"]').waitFor();
+        const timing = await fast.locator('main').evaluate(main => {
+            const overlay = document.getElementById('launch-wordmark');
+            const landing = overlay.getAnimations()[0].effect.getTiming();
+            const reveal = main.querySelector('section').getAnimations()[0].effect.getTiming();
+            return [landing.duration, landing.easing, reveal.delay, reveal.duration, main.parentElement.inert];
+        });
+        assert.deepEqual(timing, [850, 'cubic-bezier(0.8, 0, 0.2, 1)', 760, 300, true]);
+        const frames = await fast.evaluate(() => window.launchFrames);
+        assert.ok(frames.tracing - frames.opening >= 150 && frames.docking - frames.opening >= 2500,
+            `static, trace and minimum opening observed ${JSON.stringify(frames)}`);
+        const inspection = await fast.context().newCDPSession(fast);
+        const beforeReveal = await inspection.send('Accessibility.getFullAXTree');
+        assert.ok(!beforeReveal.nodes.some(node => !node.ignored && node.role?.value === 'button' && node.name?.value === 'Start Easy'));
+        const hidden = await fast.locator('button').evaluate(button => {
+            button.focus();
+            const bounds = button.getBoundingClientRect();
+            const hit = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+            return [document.activeElement === button, hit === button, getComputedStyle(button.closest('section')).opacity];
+        });
+        assert.deepEqual(hidden, [false, false, '0']);
+        await fast.waitForFunction(() => !document.getElementById('app').inert);
+        assert.ok(await fast.locator('section').evaluate(section => Number(getComputedStyle(section).opacity) > 0));
+        const inReveal = await inspection.send('Accessibility.getFullAXTree');
+        assert.ok(inReveal.nodes.some(node => !node.ignored && node.role?.value === 'button' && node.name?.value === 'Start Easy'));
+        await fast.locator('button').focus();
+        assert.equal(await fast.locator('button').evaluate(button => document.activeElement === button), true);
+        assert.equal(await fast.locator('section').evaluate(section => getComputedStyle(section).opacity), '1');
+        assert.equal(await fast.locator('main').getAttribute('data-launch-docking'), null);
+        const effects = await fast.evaluate(async () => {
             const motion = await import('/js/core-dialog.js');
             motion.setSystemMotion(false);
             motion.syncMotion(false);
@@ -70,16 +106,20 @@ async function assertStaticLoading(page) {
             return [before, document.getAnimations().length];
         });
         assert.deepEqual(effects, [0, 1], 'startup suppresses only the duplicate initial group reveal');
-        await slow.reload();
-        await assertStaticLoading(slow);
-        await ready(slow);
-        assert.equal(await slow.locator('main').getAttribute('data-launch-entrance'), null);
-        await slow.close();
+        await fast.reload();
+        assert.equal(await fast.locator('main').getAttribute('data-launch-entrance'), null);
+        assert.equal(await fast.locator('#app').getAttribute('inert'), null);
+        await fast.close();
 
-        const fast = await open(browser, { early: true });
-        await fast.locator('#launch-wordmark[data-phase="docking"]').waitFor();
-        await fast.evaluate(() => document.fonts.ready);
-        const coordinates = await fast.locator('#launch-wordmark').evaluate(overlay => {
+        const slow = await open(browser);
+        await slow.locator('#launch-wordmark[data-phase="tracing"]').waitFor();
+        await slow.locator('.launch-actor path').evaluate(stroke => stroke.getAnimations()[0].finished);
+        await slow.waitForFunction(() => performance.now() - window.launchFrames.opening >= 2800);
+        assert.equal(await slow.locator('#launch-wordmark').getAttribute('data-phase'), 'tracing');
+        await ready(slow);
+        assert.equal(await slow.locator('#launch-wordmark').getAttribute('data-phase'), 'docking', 'ready after the minimum docks immediately');
+        await slow.evaluate(() => document.fonts.ready);
+        const coordinates = await slow.locator('#launch-wordmark').evaluate(overlay => {
             const animation = overlay.getAnimations()[0];
             animation.pause();
             animation.currentTime = 849;
@@ -91,10 +131,18 @@ async function assertStaticLoading(page) {
             });
         });
         assert.ok(coordinates.flat().every(delta => delta < 1), `shared endpoint geometry ${coordinates}`);
-        await fast.evaluate(() => window.dispatchEvent(new CustomEvent('loop-launch-motion', { detail: 'reduce' })));
-        assert.equal(await fast.locator('section').evaluate(section => getComputedStyle(section).opacity), '1');
-        assert.equal(await fast.locator('main').getAttribute('data-launch-docking'), null);
-        await fast.close();
+        await slow.evaluate(() => window.dispatchEvent(new CustomEvent('loop-launch-motion', { detail: 'reduce' })));
+        assert.equal(await slow.locator('section').evaluate(section => getComputedStyle(section).opacity), '1');
+        assert.equal(await slow.locator('#app').getAttribute('inert'), null);
+        assert.equal(await slow.locator('main').getAttribute('data-launch-docking'), null);
+        await slow.close();
+
+        const suppressedReady = await open(browser, { early: true });
+        await suppressedReady.locator('#launch-wordmark[data-phase="tracing"]').waitFor();
+        await suppressedReady.evaluate(() => window.dispatchEvent(new CustomEvent('loop-launch-motion', { detail: 'reduce' })));
+        assert.equal(await suppressedReady.locator('#app').getAttribute('inert'), null);
+        assert.equal(await suppressedReady.locator('section').evaluate(section => getComputedStyle(section).opacity), '1');
+        await suppressedReady.close();
 
         for (const options of [{ reducedMotion: 'reduce' }, { supported: false }, { url: '/' }, { nativeInterrupted: true }]) {
             const page = await open(browser, options);
@@ -130,7 +178,7 @@ async function assertStaticLoading(page) {
         assert.ok(positions.actionHeight > positions.brandHeight, '200% Settings action grows beyond the wordmark slot');
         assert.deepEqual(positions.active, positions.initial, 'taller Settings action leaves the wordmark anchored');
         await header.close();
-        console.log('PASS: launch trace and fast readiness, shared dock and reveal overlap, early focus, single first entrance, reload, motion fallbacks and 200% wordmark alignment');
+        console.log('PASS: minimum opening, full trace, fast and slow readiness, shared dock, inert controls before reveal, focus, motion fallbacks, reload and 200% alignment');
     } finally {
         await browser.close();
     }

@@ -158,6 +158,8 @@ Acceptance for [#149](https://github.com/simlindahl/loop-cx/issues/149): in Andr
 
 ## Launch wordmark revision 17
 
+The [revision 22 timing](#launch-timing-revision-22) supersedes the opening timing below.
+
 Use the approved lime loop mark and compact LOOP Cx wordmark at a shared top-left safe-area position in every app-owned destination. Keep the destination title and actions distinct and avoid duplicate brand announcements. Use the same static wordmark on the app-owned Health Connect privacy Activity. Android-owned permission, share, launcher and splash surfaces retain their system contracts. The [source-bound revision 17 decision](../design/decision.md#launch-wordmark-revision-17-approval) governs the choreography.
 
 Only a cold app-icon launch eligible for the first UI in that process plays the introduction. On the first app-owned loading frame show the icon and centered LOOP on plain Basalt. Trace the outline around LOOP and let it hold while the app is loading. Let the actual first destination readiness trigger the shared Bézier movement of the traced icon and name into the upper-left wordmark. Start the 300 ms content reveal 90 ms before the synchronized end of the landing, continuing seamlessly across the handoff. A fast readiness may shorten the loading trace or hold. View readiness must not wait on a decorative timer or completion event. Preserve standard Android system splash behavior.
@@ -169,6 +171,14 @@ Acceptance for [#148](https://github.com/simlindahl/loop-cx/issues/148):
 1. Cold-launch through the app icon. Observe the app-owned Basalt loading frame, trace, shared Bézier landing and late content reveal. Compare the final geometry at standard and 200% Android text. The icon and name arrive together and the first view responds while the visual reveal completes.
 2. Navigate Training, active and paused Core, History and saved details, Settings and Ghost. Verify one compact wordmark across destinations and the same static wordmark in the separate privacy Activity. Warm reopen, notification and deep-link entry, rotation and font or motion configuration changes do not replay the intro or disrupt a recording.
 3. Disable motion before launch and during an eligible run of the intro. At readiness, the static version exposes the same content and controls. Verify keyboard and TalkBack focus remains with the owning view and that ordinary Android Back is retained.
+
+## Launch timing revision 22
+
+The [approved study](../design/decision.md#launch-timing-revision-22-approval) applies only to eligible cold app-icon starts with motion enabled. Show the app-owned static icon and centered LOOP on Basalt on the first presented frame. Give that opening at least 2,000 ms of visible presentation before docking. Start the trace after a brief still frame and draw for 1,750 ms. Use `cubic-bezier(.8, 0, .2, 1)` for both the trace and the shared icon-and-wordmark landing.
+
+Prepare the first destination in parallel. Begin the 850 ms landing when the opening minimum and actual destination readiness both hold. Retain the completed outline during a slower load. Start the 300 ms content reveal 90 ms before landing ends. Concealed destination actions remain out of pointer, keyboard and accessibility traversal until they begin to appear. Once they are visible, ordinary focus and interaction can settle decoration. If an applicable motion preference disables the sequence, show ready content immediately and keep the static loading brand if the view is pending. Preserve revision 17 cold-start eligibility, native system splash, warm/recreated entries and recording continuity.
+
+Acceptance for [#153](https://github.com/simlindahl/loop-cx/issues/153): compare eligible cold launches whose destination is ready before and after the opening minimum. A fast readiness still shows the full drawing before the move, while a slower readiness holds the outline without a second artificial delay. Verify both curves, synchronized landing and late content reveal, concealed controls, and static fallback when reduced motion applies before or during opening. Verify at standard and 200% text and confirm warm or ongoing-workout entry skips the sequence.
 
 ## Approved motion and interaction system
 
