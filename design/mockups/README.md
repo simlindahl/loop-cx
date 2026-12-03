@@ -52,6 +52,10 @@ This reference runs synthetic interactions only in browser memory, offline, usin
 In the large index.html gallery, the index and captions are review tools, not app UI. Clicking an action follows an anchor to a static example. No data changes; forms are read-only and switches illustrate states. No JavaScript, sensor access, Android permissions, GPS, storage, speech or export runs. Times and measurements are synthetic. The lock screen, notification shade and share sheet belong to Android and may look different on a phone. The map is deliberately a labelled placeholder.
 
 <a id="använd-vid-implementation"></a>
+## Approved launch trace reference
+
+The [revision 31 launch trace](launch-trace/index.html) with the finer monochrome breaks supersedes revision 22's app-owned opening as recorded in the [approval](../decision.md#launch-trace-revision-31-approval). Simulated load and replay controls belong to the standalone study. The [UX specification](../../knowledge/ux-design.md#launch-trace-revision-31) owns Android behavior.
+
 ## Use during implementation
 
 1. Read the corresponding product requirement and choose a screen ID below.

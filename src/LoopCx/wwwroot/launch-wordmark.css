@@ -31,33 +31,134 @@
     opacity: 0;
 }
 
-.launch-lockup {
-    position: relative;
+.launch-art {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
     line-height: 1;
 }
 
 .launch-name {
     display: block;
-    font-size: clamp(2.15rem, 8vw, 3.1rem);
+    font-size: clamp(2rem, 7.3vw, 2.8rem);
     font-weight: 700;
-    letter-spacing: -.05em;
+    letter-spacing: .04em;
 }
 
-.launch-mark,
+.launch-wordmark[data-phase="opening"] .launch-name {
+    opacity: 0;
+    transform: scale(.96);
+    letter-spacing: -.06em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    :root[data-launch-pending] #app {
+        visibility: hidden;
+    }
+
+    :root[data-launch-pending] .launch-wordmark {
+        display: grid;
+    }
+
+    :root[data-launch-pending] .launch-name {
+        opacity: 0;
+    }
+}
+
+@property --cut-offset {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+@property --cut-width {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+@property --fine-cut-offset {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+@property --fine-cut-width {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .launch-wordmark[data-phase="tracing"] .launch-art {
+        --cut-top: calc(50% + var(--cut-offset) - var(--cut-width) / 2);
+        --cut-bottom: calc(var(--cut-top) + var(--cut-width));
+        --fine-cut-top: calc(50% + var(--fine-cut-offset) - var(--fine-cut-width) / 2);
+        --fine-cut-bottom: calc(var(--fine-cut-top) + var(--fine-cut-width));
+        mask-image:
+            linear-gradient(to bottom, black 0 var(--cut-top), transparent var(--cut-top) var(--cut-bottom), black var(--cut-bottom) 100%),
+            linear-gradient(to bottom, black 0 var(--fine-cut-top), #000a var(--fine-cut-top) var(--fine-cut-bottom), black var(--fine-cut-bottom) 100%);
+        mask-composite: intersect;
+        animation:
+            signature-break 650ms cubic-bezier(.36, 0, .35, 1) 775ms infinite,
+            signature-fine-break 470ms cubic-bezier(.4, 0, .25, 1) 580ms infinite;
+    }
+}
+
+@keyframes signature-break {
+    0%, 100% {
+        --cut-offset: -10px;
+        --cut-width: 0px;
+    }
+    14% {
+        --cut-offset: -9px;
+        --cut-width: 7px;
+    }
+    32% {
+        --cut-offset: -5px;
+        --cut-width: 2px;
+    }
+    47% {
+        --cut-offset: 3px;
+        --cut-width: 0px;
+    }
+    62% {
+        --cut-offset: 11px;
+        --cut-width: 8px;
+    }
+    80% {
+        --cut-offset: 6px;
+        --cut-width: 3px;
+    }
+}
+
+@keyframes signature-fine-break {
+    0%, 38% {
+        --fine-cut-offset: -15px;
+        --fine-cut-width: 0px;
+    }
+
+    12% {
+        --fine-cut-offset: -14px;
+        --fine-cut-width: 1.5px;
+    }
+
+    52%, 100% {
+        --fine-cut-offset: 15px;
+        --fine-cut-width: 0px;
+    }
+
+    69% {
+        --fine-cut-offset: 14px;
+        --fine-cut-width: 1px;
+    }
+}
+
 .launch-actor {
     position: absolute;
     width: 76px;
     height: 76px;
-}
-
-.launch-mark {
-    right: 100%;
-    top: 50%;
-    margin-inline-end: 8px;
-    transform: translateY(-50%);
-}
-
-.launch-actor {
     top: 0;
     left: 0;
     overflow: visible;
@@ -65,10 +166,6 @@
     translate: var(--icon-from-x) var(--icon-from-y);
     scale: var(--icon-from-scale);
     rotate: 35deg;
-}
-
-.launch-wordmark:is([data-phase="tracing"], [data-phase="docking"]) .launch-mark {
-    visibility: hidden;
 }
 
 .launch-wordmark:is([data-phase="tracing"], [data-phase="docking"]) .launch-actor {
@@ -91,6 +188,7 @@
 .launch-wordmark[data-phase="docking"] .launch-name {
     translate: calc(var(--word-x) * var(--loop-flight)) calc(var(--word-y) * var(--loop-flight));
     scale: calc(1 + (var(--word-scale) - 1) * var(--loop-flight));
+    letter-spacing: calc(.04em - .09em * var(--loop-flight));
 }
 
 .launch-wordmark[data-phase="docking"] .launch-actor {
