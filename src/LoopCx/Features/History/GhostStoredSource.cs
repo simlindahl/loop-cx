@@ -79,9 +79,12 @@ public static class GhostStoredSource
     public static bool IsRaceSource(CoreTemplate? template, IReadOnlyList<TimedPhase>? plan) =>
         template is { TemplateId: "C2", Category: "continuous" }
         && (template.ProtocolId == CoreTemplate.HistoricalRaceProtocol
-            || template is { ProtocolId: CoreTemplate.RaceProtocol, TemplateRevision: 3, ProtocolRevision: 1,
+            || template is
+            {
+                ProtocolId: CoreTemplate.RaceProtocol, TemplateRevision: 3, ProtocolRevision: 1,
                 IntendedHeartRateZone: null, ResolvedWarmupCooldown: null, ShortcutId: null, ShortcutName: null,
-                Targets: null or { Mode: CoreTargetMode.None, Work: null, Recovery: null } })
+                Targets: null or { Mode: CoreTargetMode.None, Work: null, Recovery: null }
+            })
         && plan is [{ EndsOnCommand: true }];
 
     private static bool IsArchivedContinuous(CoreTemplate? template, TimedPhase[]? plan) =>
