@@ -202,7 +202,7 @@ The journal explicitly supplies a non-destructive Android DatabaseErrorHandler. 
 
 Service-owned early Save commits the terminal reason and exact recorded prefix together using the existing durability and Retry guarantees. A final save failure keeps the same frozen facts and is surfaced as a failure until a successful Retry. History only shows Ended early after confirmed local persistence. Early Save creates no automatic Health Connect outbox item even when the start enabled export.
 
-The confirmed Discard command is scoped to the current run identity. Apply durable discard before the app acknowledges success and returns to Training. A failure must be recoverable without presenting a discarded result or exposing a partial deletion. No History result or export comes from a successfully discarded run, including after relaunch. Other recordings, pending exports and start preferences are unaffected.
+The confirmed Discard command is scoped to the current run identity. Apply durable discard before the app acknowledges success and returns to Training. Report failure without presenting a discarded result or exposing a partial deletion. A recoverable failure can retry the same owner-bound action. An irrecoverable failure follows the existing storage-error contract. No History result or export comes from a successfully discarded run, including after relaunch. Other recordings, pending exports and start preferences are unaffected.
 
 ### Finished-run History read boundary
 
