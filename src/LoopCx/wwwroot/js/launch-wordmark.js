@@ -1,5 +1,5 @@
 const minimumOpeningDuration = 2000;
-const compositorHandoffAllowance = 250;
+const compositorHandoffAllowance = 500;
 const initialFrameDuration = 150;
 const traceDuration = 1750;
 const landingDuration = 850;

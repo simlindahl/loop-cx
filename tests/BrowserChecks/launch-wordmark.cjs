@@ -76,7 +76,7 @@ async function assertStaticLoading(page) {
         });
         assert.deepEqual(timing, [850, 'cubic-bezier(0.8, 0, 0.2, 1)', 760, 300, true]);
         const frames = await fast.evaluate(() => window.launchFrames);
-        assert.ok(frames.tracing - frames.opening >= 150 && frames.docking - frames.opening >= 2250,
+        assert.ok(frames.tracing - frames.opening >= 150 && frames.docking - frames.opening >= 2500,
             `static, trace and minimum opening observed ${JSON.stringify(frames)}`);
         const inspection = await fast.context().newCDPSession(fast);
         const beforeReveal = await inspection.send('Accessibility.getFullAXTree');
@@ -114,7 +114,7 @@ async function assertStaticLoading(page) {
         const slow = await open(browser);
         await slow.locator('#launch-wordmark[data-phase="tracing"]').waitFor();
         await slow.locator('.launch-actor path').evaluate(stroke => stroke.getAnimations()[0].finished);
-        await slow.waitForFunction(() => performance.now() - window.launchFrames.opening >= 2400);
+        await slow.waitForFunction(() => performance.now() - window.launchFrames.opening >= 2800);
         assert.equal(await slow.locator('#launch-wordmark').getAttribute('data-phase'), 'tracing');
         await ready(slow);
         assert.equal(await slow.locator('#launch-wordmark').getAttribute('data-phase'), 'docking', 'ready after the minimum docks immediately');
