@@ -1,4 +1,8 @@
+const minimumOpeningDuration = 2000;
+const initialFrameDuration = 150;
+const traceDuration = 1750;
 const landingDuration = 850;
+const launchEase = 'cubic-bezier(.8, 0, .2, 1)';
 const revealDuration = 300;
 const revealOverlap = 90;
 
@@ -10,13 +14,19 @@ function center(element) {
 function startLaunch(app, overlay) {
     const root = document.documentElement;
     const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const mark = overlay.querySelector('.launch-mark');
     const word = overlay.querySelector('.launch-name');
     const actor = overlay.querySelector('.launch-actor');
     const stroke = actor.querySelector('path');
     const controller = new AbortController();
     const animations = [];
     let training;
-    let traceFrame;
+    let frame;
+    let traceTimer;
+    let openingTimer;
+    let revealTimer;
+    let openingElapsed = false;
+    let traceComplete = false;
     let consumed = false;
 
     const observer = new MutationObserver(update);
@@ -26,7 +36,11 @@ function startLaunch(app, overlay) {
         if (consumed) return;
 
         consumed = true;
-        window.cancelAnimationFrame(traceFrame);
+        window.cancelAnimationFrame(frame);
+        window.clearTimeout(traceTimer);
+        window.clearTimeout(openingTimer);
+        window.clearTimeout(revealTimer);
+        app.inert = false;
         observer.disconnect();
         controller.abort();
         delete overlay.dataset.phase;
@@ -59,24 +73,40 @@ function startLaunch(app, overlay) {
         return { origin, size };
     }
 
-    function drawOutline() {
-        animate(stroke, [
-            { strokeDashoffset: 1, opacity: 0, offset: 0 },
-            { strokeDashoffset: .97, opacity: 1, offset: .045 },
-            { strokeDashoffset: 0, opacity: 1, offset: 1 }
-        ], { duration: 630, easing: 'cubic-bezier(.28, .12, .23, 1)' });
-    }
-
-    function traceIfLoading() {
-        if (consumed || training) return;
+    function trace() {
+        if (!allowed()) {
+            finish();
+            return;
+        }
 
         try {
             sourceGeometry();
             overlay.dataset.phase = 'tracing';
-            drawOutline();
+            const drawing = animate(stroke, [
+                { strokeDashoffset: 1, opacity: 0, offset: 0 },
+                { strokeDashoffset: .97, opacity: 1, offset: .045 },
+                { strokeDashoffset: 0, opacity: 1, offset: 1 }
+            ], { duration: traceDuration, easing: launchEase });
+            drawing.finished.then(() => {
+                traceComplete = true;
+                update();
+            }, finish);
         } catch {
             finish();
         }
+    }
+
+    function beginOpeningClock() {
+        // The decoded lockup gets a paint opportunity before its visible time counts.
+        frame = window.requestAnimationFrame(() => {
+            frame = window.requestAnimationFrame(() => {
+                traceTimer = window.setTimeout(trace, initialFrameDuration);
+                openingTimer = window.setTimeout(() => {
+                    openingElapsed = true;
+                    update();
+                }, minimumOpeningDuration);
+            });
+        });
     }
 
     function fitLanding() {
@@ -98,28 +128,44 @@ function startLaunch(app, overlay) {
         return true;
     }
 
+    function unveilControls(sections) {
+        if (consumed) return;
+
+        const visible = sections.some(section => {
+            const bounds = section.getBoundingClientRect();
+            return bounds.right > 0 && bounds.bottom > 0 && bounds.left < window.innerWidth && bounds.top < window.innerHeight
+                && bounds.width > 0 && bounds.height > 0 && Number(getComputedStyle(section).opacity) > 0;
+        });
+        if (visible) {
+            app.inert = false;
+        } else {
+            frame = window.requestAnimationFrame(() => unveilControls(sections));
+        }
+    }
+
     function dock() {
-        const tracing = overlay.dataset.phase === 'tracing';
         overlay.dataset.phase = 'docking';
         if (!fitLanding()) {
             finish();
             return;
         }
 
-        training.dataset.launchEntrance = '';
         training.dataset.launchDocking = '';
-        if (!tracing) drawOutline();
 
         const landing = animate(overlay, [{ '--loop-flight': 0 }, { '--loop-flight': 1 }], {
             duration: landingDuration,
-            easing: 'cubic-bezier(.36, 0, .22, 1)'
+            easing: launchEase
         });
-        const sections = training.querySelectorAll(':scope > :not(.app-header, dialog), :scope > .app-header > button');
-        const reveals = [...sections].map(section => animate(section, [
+        const sections = [...training.querySelectorAll(':scope > :not(.app-header, dialog), :scope > .app-header > button')];
+        const revealDelay = landingDuration - revealOverlap;
+        const reveals = sections.map(section => animate(section, [
             { opacity: 0, transform: 'translateY(8px)' },
             { opacity: 1, transform: 'translateY(0)' }
-        ], { duration: revealDuration, delay: landingDuration - revealOverlap, easing: 'cubic-bezier(.2, .65, .25, 1)' }));
+        ], { duration: revealDuration, delay: revealDelay, easing: 'cubic-bezier(.2, .65, .25, 1)' }));
 
+        revealTimer = window.setTimeout(() => {
+            frame = window.requestAnimationFrame(() => unveilControls(sections));
+        }, revealDelay);
         landing.finished.then(() => {
             delete training.dataset.launchDocking;
             overlay.hidden = true;
@@ -135,10 +181,15 @@ function startLaunch(app, overlay) {
             finish();
             return;
         }
-        if (!main || training) return;
+        if (!main || overlay.dataset.phase === 'docking') return;
+
+        if (!training) {
+            training = main;
+            training.dataset.launchEntrance = '';
+        }
+        if (!openingElapsed || !traceComplete) return;
 
         try {
-            training = main;
             dock();
         } catch {
             finish();
@@ -146,7 +197,7 @@ function startLaunch(app, overlay) {
     }
 
     function finishIfArriving() {
-        if (training) finish();
+        if (training && !app.inert) finish();
     }
 
     const listener = { signal: controller.signal };
@@ -170,15 +221,17 @@ function startLaunch(app, overlay) {
     observer.observe(root, { attributes: true, attributeFilter: ['data-system-motion'] });
 
     try {
-        if (app.querySelector('main[data-motion-surface]')) {
-            update();
-        } else if (allowed()) {
-            traceFrame = window.requestAnimationFrame(() => {
-                traceFrame = window.requestAnimationFrame(traceIfLoading);
-            });
-        } else {
+        if (!allowed()) {
             finish();
+            return;
         }
+
+        app.inert = true;
+        overlay.dataset.phase = 'opening';
+        update();
+        mark.decode().then(() => {
+            if (!consumed) beginOpeningClock();
+        }, finish);
     } catch {
         finish();
     }
@@ -194,7 +247,8 @@ function startEligibleLaunch() {
 
     const app = document.getElementById('app');
     const overlay = document.getElementById('launch-wordmark');
-    if (!app || !overlay || typeof overlay.animate !== 'function' || typeof window.CSS?.registerProperty !== 'function') return;
+    if (!app || !overlay || !('inert' in app) || typeof overlay.animate !== 'function'
+        || typeof window.CSS?.registerProperty !== 'function') return;
 
     // A native launch flag is granted only for an affirmative system motion preference.
     if (document.documentElement.dataset.systemMotion === 'pending') {
