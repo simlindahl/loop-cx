@@ -15,19 +15,26 @@ async function open(browser, { url = '/?launch-wordmark=1', early = false, reduc
     if (!supported) await page.addInitScript(() => { Element.prototype.animate = undefined; });
     await page.addInitScript(() => {
         window.launchFrames = {};
-        function record() {
+        function recordOpeningFrame() {
             const overlay = document.getElementById('launch-wordmark');
-            const phase = overlay?.dataset.phase;
-            if (phase === 'opening') {
+            if (overlay?.dataset.phase === 'opening') {
                 const word = overlay.querySelector('.launch-name');
                 if (Number(getComputedStyle(word).opacity) === 0 && word.getClientRects().length > 0) {
-                    window.launchFrames.opening ??= performance.now();
+                    window.launchFrames.opening = performance.now();
+                    return;
                 }
             }
-            if (phase === 'tracing' || phase === 'docking') window.launchFrames[phase] ??= performance.now();
-            if (!window.launchFrames.docking) requestAnimationFrame(record);
+            if (!window.launchFrames.docking) requestAnimationFrame(recordOpeningFrame);
         }
-        requestAnimationFrame(record);
+        const phases = new MutationObserver(changes => {
+            for (const { target } of changes) {
+                if (target.id !== 'launch-wordmark') continue;
+                const phase = target.dataset.phase;
+                if (phase === 'tracing' || phase === 'docking') window.launchFrames[phase] ??= performance.now();
+            }
+        });
+        phases.observe(document, { subtree: true, attributes: true, attributeFilter: ['data-phase'] });
+        requestAnimationFrame(recordOpeningFrame);
     });
     await page.route('http://loop.test/**', async route => {
         const name = new URL(route.request().url()).pathname.slice(1) || 'index.html';
@@ -77,6 +84,32 @@ async function assertStaticLoading(page) {
             releaseModule();
             await firstFrame.close();
         }
+        for (const signal of ['native', 'browser']) {
+            let release;
+            const pendingModule = new Promise(resolve => { release = resolve; });
+            const pausedLaunch = await open(browser, { moduleGate: pendingModule });
+            try {
+                await pausedLaunch.locator('#launch-wordmark').waitFor();
+                if (signal === 'native') {
+                    await pausedLaunch.evaluate(() => {
+                        window.dispatchEvent(new CustomEvent('loop-launch-motion', { detail: 'reduce' }));
+                        window.dispatchEvent(new CustomEvent('loop-launch-motion', { detail: 'full' }));
+                    });
+                } else {
+                    await pausedLaunch.emulateMedia({ reducedMotion: 'reduce' });
+                    await pausedLaunch.waitForFunction(() => !document.documentElement.hasAttribute('data-launch-pending'));
+                    await pausedLaunch.emulateMedia({ reducedMotion: 'no-preference' });
+                }
+                release();
+                await pausedLaunch.waitForLoadState('load');
+                await assertStaticLoading(pausedLaunch);
+                assert.equal(await pausedLaunch.locator('#launch-wordmark').getAttribute('data-phase'), null,
+                    `${signal} reduction before module readiness prevents replay`);
+            } finally {
+                release();
+                await pausedLaunch.close();
+            }
+        }
         const missingModule = await open(browser, { moduleFailure: true });
         await assertStaticLoading(missingModule);
         assert.equal(new URL(missingModule.url()).searchParams.has('launch-wordmark'), false,
@@ -115,6 +148,7 @@ async function assertStaticLoading(page) {
             return [landing.duration, landing.easing, reveal.delay, reveal.duration, main.parentElement.inert];
         });
         assert.deepEqual(timing, [850, 'cubic-bezier(0.8, 0, 0.2, 1)', 760, 300, true]);
+        await fast.waitForFunction(() => window.launchFrames.docking !== undefined);
         const frames = await fast.evaluate(() => window.launchFrames);
         assert.ok(frames.tracing - frames.opening >= 150 && frames.docking - frames.opening >= 2500,
             `static, trace and minimum opening observed ${JSON.stringify(frames)}`);

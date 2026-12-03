@@ -13,11 +13,27 @@
       // A restarted document must not reuse native cold-launch eligibility.
       url.searchParams.delete('launch-wordmark');
       history.replaceState(history.state, '', url);
-      if (!matchMedia('(prefers-reduced-motion: reduce)').matches
-          && 'inert' in HTMLElement.prototype && typeof Element.prototype.animate === 'function'
-          && typeof window.CSS?.registerProperty === 'function' && CSS.supports('mask-composite', 'intersect')) {
-        document.documentElement.dataset.launchPending = '';
-      }
+      const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+      if (motionPreference.matches || !('inert' in HTMLElement.prototype)
+          || typeof Element.prototype.animate !== 'function' || typeof window.CSS?.registerProperty !== 'function'
+          || !CSS.supports('mask-composite', 'intersect')) return;
+
+      const root = document.documentElement;
+      root.dataset.launchPending = '';
+      const nativeMotionChanged = ({ detail }) => {
+        root.dataset.systemMotion = detail;
+        if (detail !== 'full') delete root.dataset.launchPending;
+      };
+      const browserMotionChanged = ({ matches }) => {
+        if (matches) delete root.dataset.launchPending;
+      };
+
+      window.addEventListener('loop-launch-motion', nativeMotionChanged);
+      motionPreference.addEventListener('change', browserMotionChanged);
+      window.addEventListener('load', () => {
+        window.removeEventListener('loop-launch-motion', nativeMotionChanged);
+        motionPreference.removeEventListener('change', browserMotionChanged);
+      }, { once: true });
     })();
   </script>
   <link rel="stylesheet" href="app.css">
