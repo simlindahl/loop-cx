@@ -155,7 +155,8 @@ public sealed partial class RunService : Service, ILocationListener
             var eligible = command == "retry-core-early"
                 ? session?.EndedEarly == true && saveBuffer.Status is { State: "save_failed", CanRetry: true }
                 : session?.Current is { EndsOnCommand: false } && template.TemplateId is "C1" or "C2";
-            if (ghost is not null || !eligible || !Guid.TryParse(intent?.GetStringExtra("run-id"), out var requestedCore) || requestedCore != id)
+            if (ghost is not null || !eligible || (command == "discard-core" && discardFailure?.CanRetry == false)
+                || !Guid.TryParse(intent?.GetStringExtra("run-id"), out var requestedCore) || requestedCore != id)
             {
                 if (session is null && ghost is null) StopSelfResult(startId);
                 return StartCommandResult.NotSticky;
@@ -319,7 +320,7 @@ public sealed partial class RunService : Service, ILocationListener
             StartHeartRateSource();
         }
 #if DEBUG
-        if (command is "core-early-save-failure-on" or "core-discard-failure-on" or "core-end-failure-off"
+        if (command is "core-early-save-failure-on" or "core-discard-failure-on" or "core-discard-irrecoverable-on" or "core-end-failure-off"
             && Build.Hardware == "ranchu" && Build.Product == "sdk_gphone64_x86_64")
         {
             journal.SetCoreEndFailureForProbe(id, command);

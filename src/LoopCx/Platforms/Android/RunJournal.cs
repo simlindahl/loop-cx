@@ -175,8 +175,11 @@ public sealed class RunJournal : SQLiteOpenHelper
             db.ExecSQL($"CREATE TEMP TRIGGER loop_save_probe_failure BEFORE INSERT ON runs WHEN NEW.id = '{runId}' BEGIN SELECT RAISE(ABORT, 'isolated save failure'); END");
     }
 
+    private Guid? coreDiscardReadFailureOwner;
+
     internal void SetCoreEndFailureForProbe(Guid runId, string command)
     {
+        coreDiscardReadFailureOwner = command == "core-discard-irrecoverable-on" ? runId : null;
         var db = WritableDatabase!;
         db.ExecSQL("DROP TRIGGER IF EXISTS temp.loop_early_save_probe_failure");
         db.ExecSQL("DROP TRIGGER IF EXISTS temp.loop_discard_probe_failure");
@@ -193,6 +196,10 @@ public sealed class RunJournal : SQLiteOpenHelper
 
     internal void DiscardCoreRecording(Guid owner)
     {
+#if DEBUG
+        if (coreDiscardReadFailureOwner == owner)
+            throw new RunSaveReadException("The stored recording could not be verified. Nothing was discarded.");
+#endif
         var arguments = new[] { owner.ToString() };
         try
         {

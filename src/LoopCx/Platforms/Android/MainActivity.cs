@@ -286,7 +286,7 @@ public sealed partial class MainActivity : MauiAppCompatActivity
         }
 
         var command = intent?.GetStringExtra("loop-command");
-        if (command is "core-early-save-failure-on" or "core-discard-failure-on" or "core-end-failure-off")
+        if (command is "core-early-save-failure-on" or "core-discard-failure-on" or "core-discard-irrecoverable-on" or "core-end-failure-off")
         {
             if ((int)Build.VERSION.SdkInt == 35 && Build.Hardware == "ranchu" && Build.Product == "sdk_gphone64_x86_64"
                 && Build.Model == "sdk_gphone64_x86_64" && Build.SupportedAbis?.FirstOrDefault() == "x86_64"

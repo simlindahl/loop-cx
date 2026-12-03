@@ -382,7 +382,7 @@ public partial class StartRunPage
         if (RunService.Snapshot is not { } owner || owner.Id != expected || !IsTimedCore(owner)) return;
 
         coreEndOwner = owner.Id;
-        discardFailure = null;
+        discardFailure = owner.DiscardFailure;
         Open("end-core", "core-end-workout");
     }
 
@@ -391,8 +391,7 @@ public partial class StartRunPage
         if (dialogMode != "end-core" || endingCorePending) return;
 
         dialogMode = "discard-core";
-        dialogError = null;
-        discardFailure = null;
+        dialogError = discardFailure?.Error;
         focusPending = "core-cancel-discard";
     }
 
@@ -408,7 +407,8 @@ public partial class StartRunPage
     private void ConfirmCoreEnd(bool discard)
     {
         if (endingCorePending || dialogMode != (discard ? "discard-core" : "end-core")
-            || RunService.Snapshot is not { } owner || owner.Id != coreEndOwner || !IsTimedCore(owner)) return;
+            || RunService.Snapshot is not { } owner || owner.Id != coreEndOwner || !IsTimedCore(owner)
+            || (discard && owner.DiscardFailure?.CanRetry == false)) return;
 
         endingCorePending = true;
         previousDiscardFailure = owner.DiscardFailure;

@@ -430,6 +430,24 @@ try:
     button(reachable_button("early-open", "End workout"), "End workout", tap=True)
     button(reachable_button("early-keep-running", "Keep Running"), "Keep Running", tap=True)
     wait_snapshot(lambda s: s["Id"] == early_owner["Id"] and not s["Paused"])
+
+    button(reachable_button("blocked-discard-open", "End workout"), "End workout", tap=True)
+    button(reachable_button("blocked-discard-options", "Discard"), "Discard", tap=True)
+    adb("shell", "am", "start", "-n", PACKAGE + "/.MainActivity", "--es", "loop-command", "core-discard-irrecoverable-on")
+    button(reachable_button("blocked-discard-confirm", "Confirm Discard"), "Confirm Discard", tap=True)
+    capture("blocked-discard-failed", "Nothing was discarded.")
+    button(reachable_button("blocked-discard-cancel", "Cancel"), "Cancel", tap=True)
+    button(reachable_button("blocked-discard-keep", "Keep Running"), "Keep Running", tap=True)
+    adb("shell", "am", "start", "-n", PACKAGE + "/.MainActivity", "--es", "loop-command", "core-end-failure-off")
+    button(reachable_button("blocked-discard-reopen", "End workout"), "End workout", tap=True)
+    button(reachable_button("blocked-discard-recheck", "Discard"), "Discard", tap=True)
+    blocked = capture("blocked-discard-cannot-retry", "Nothing was discarded.")
+    assert any(node.get("enabled") == "false" and "Retry Discard" in (node.get("text"), node.get("content-desc"))
+               for node in blocked.iter("node"))
+    assert snapshot()["Id"] == early_owner["Id"] and not snapshot()["Paused"]
+    button(reachable_button("blocked-discard-final-cancel", "Cancel"), "Cancel", tap=True)
+    button(reachable_button("blocked-discard-final-keep", "Keep Running"), "Keep Running", tap=True)
+
     adb("shell", "am", "start", "-n", PACKAGE + "/.MainActivity", "--es", "loop-command", "core-early-save-failure-on")
     button(reachable_button("early-reopen", "End workout"), "End workout", tap=True)
     button(reachable_button("early-save", "Save"), "Save", tap=True)
@@ -457,7 +475,7 @@ try:
             assert db.execute("SELECT COUNT(*) FROM export_queue WHERE run_id=?", (early_owner["Id"],)).fetchone()[0] == 0
             assert db.execute("SELECT COUNT(*) FROM run_events WHERE run_id=? AND command='save-core-early'",
                               (early_owner["Id"],)).fetchone()[0] == 1
-            report["earlyEnd"] = "PASS: same-owner dialog Back, reversible SQLite discard failure and retry, frozen early Save retry, local result and prior rows"
+            report["earlyEnd"] = "PASS: same-owner Back, atomic discard retry, irrecoverable discard stays unavailable, frozen early Save and preserved prior rows"
             status, plan_json, metadata_json = db.execute("SELECT status, initial_plan, template_metadata FROM runs WHERE id=?", (c2["Id"],)).fetchone()
             assert status == "finished"
             plan, metadata = json.loads(plan_json), json.loads(metadata_json)
