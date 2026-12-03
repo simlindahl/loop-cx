@@ -255,17 +255,9 @@ function startLaunch(app, overlay) {
 }
 
 function startEligibleLaunch() {
-    const url = new URL(location.href);
-    if (url.searchParams.get('launch-wordmark') !== '1') return;
-
-    // A restart of this WebView document must not reuse the native eligibility.
-    url.searchParams.delete('launch-wordmark');
-    history.replaceState(history.state, '', url);
-
     const app = document.getElementById('app');
     const overlay = document.getElementById('launch-wordmark');
-    if (!app || !overlay || !('inert' in app) || typeof overlay.animate !== 'function'
-        || typeof window.CSS?.registerProperty !== 'function' || !CSS.supports('mask-composite', 'intersect')) return;
+    if (!app || !overlay || !document.documentElement.hasAttribute('data-launch-pending')) return;
 
     // A native launch flag is granted only for an affirmative system motion preference.
     if (document.documentElement.dataset.systemMotion === 'pending') {
@@ -278,4 +270,6 @@ try {
     startEligibleLaunch();
 } catch {
     // The static loading brand yields to #app via CSS even without a startup script.
+} finally {
+    delete document.documentElement.dataset.launchPending;
 }

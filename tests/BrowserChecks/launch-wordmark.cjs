@@ -9,7 +9,8 @@ const earlyView = `<main data-motion-surface="training"><header class="app-heade
     <section data-motion-group><button>Start Easy</button></section></main>`;
 const mime = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.svg': 'image/svg+xml' };
 
-async function open(browser, { url = '/?launch-wordmark=1', early = false, reducedMotion = 'no-preference', supported = true } = {}) {
+async function open(browser, { url = '/?launch-wordmark=1', early = false, reducedMotion = 'no-preference',
+    supported = true, moduleGate, moduleFailure = false } = {}) {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion });
     if (!supported) await page.addInitScript(() => { Element.prototype.animate = undefined; });
     await page.addInitScript(() => {
@@ -28,8 +29,12 @@ async function open(browser, { url = '/?launch-wordmark=1', early = false, reduc
         }
         requestAnimationFrame(record);
     });
-    await page.route('http://loop.test/**', route => {
+    await page.route('http://loop.test/**', async route => {
         const name = new URL(route.request().url()).pathname.slice(1) || 'index.html';
+        if (name === 'js/launch-wordmark.js') {
+            if (moduleGate) await moduleGate;
+            if (moduleFailure) return route.abort();
+        }
         if (name === '_framework/blazor.webview.js') {
             return route.fulfill({ contentType: 'text/javascript', body: early ? `document.getElementById('app').innerHTML = ${JSON.stringify(earlyView)};` : '' });
         }
@@ -41,7 +46,7 @@ async function open(browser, { url = '/?launch-wordmark=1', early = false, reduc
         if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return route.fulfill({ status: 404 });
         return route.fulfill({ path: file, contentType: mime[path.extname(file)] });
     });
-    await page.goto('http://loop.test' + url);
+    await page.goto('http://loop.test' + url, { waitUntil: moduleGate ? 'commit' : 'load' });
     return page;
 }
 
@@ -59,6 +64,27 @@ async function assertStaticLoading(page) {
 (async () => {
     const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || undefined });
     try {
+        let releaseModule;
+        const moduleGate = new Promise(resolve => { releaseModule = resolve; });
+        const firstFrame = await open(browser, { moduleGate });
+        try {
+            await firstFrame.locator('#launch-wordmark').waitFor();
+            assert.equal(await firstFrame.locator('.launch-name').evaluate(word => getComputedStyle(word).opacity), '0',
+                'eligible first-frame text remains hidden before the launch module loads');
+            assert.equal(await firstFrame.locator('#launch-wordmark').getAttribute('data-phase'), null,
+                'preflight does not start the opening clock');
+        } finally {
+            releaseModule();
+            await firstFrame.close();
+        }
+        const missingModule = await open(browser, { moduleFailure: true });
+        await assertStaticLoading(missingModule);
+        assert.equal(new URL(missingModule.url()).searchParams.has('launch-wordmark'), false,
+            'a module load failure still consumes one-shot eligibility');
+        await ready(missingModule);
+        assert.equal(await missingModule.locator('#app').getAttribute('inert'), null);
+        await missingModule.close();
+
         const fast = await open(browser, { early: true });
         assert.equal(await fast.locator('#launch-wordmark img').count(), 0, 'app-owned opening has no separate static icon');
         await fast.locator('#launch-wordmark[data-phase="tracing"]').waitFor();

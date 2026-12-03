@@ -52,6 +52,20 @@
     letter-spacing: -.06em;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+    :root[data-launch-pending] #app {
+        visibility: hidden;
+    }
+
+    :root[data-launch-pending] .launch-wordmark {
+        display: grid;
+    }
+
+    :root[data-launch-pending] .launch-name {
+        opacity: 0;
+    }
+}
+
 @property --cut-offset {
     syntax: "<length>";
     inherits: false;

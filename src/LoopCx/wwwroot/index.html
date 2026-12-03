@@ -5,6 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <base href="/">
   <title>LOOP Cx</title>
+  <script>
+    (() => {
+      const url = new URL(location.href);
+      if (url.searchParams.get('launch-wordmark') !== '1') return;
+
+      // A restarted document must not reuse native cold-launch eligibility.
+      url.searchParams.delete('launch-wordmark');
+      history.replaceState(history.state, '', url);
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches
+          && 'inert' in HTMLElement.prototype && typeof Element.prototype.animate === 'function'
+          && typeof window.CSS?.registerProperty === 'function' && CSS.supports('mask-composite', 'intersect')) {
+        document.documentElement.dataset.launchPending = '';
+      }
+    })();
+  </script>
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="wordmark.css">
   <link rel="stylesheet" href="launch-wordmark.css">
@@ -20,7 +35,8 @@
       </svg>
     </div>
   </div>
-  <script type="module" src="js/launch-wordmark.js"></script>
+  <script type="module" src="js/launch-wordmark.js"
+    onerror="delete document.documentElement.dataset.launchPending"></script>
   <script src="_framework/blazor.webview.js" autostart="false"></script>
 </body>
 </html>
