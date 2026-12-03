@@ -14,7 +14,11 @@ public sealed record StoredRunArchive(IReadOnlyList<StoredRunRow> Finished, int 
     public IReadOnlyList<LoopCx.Features.GhostRun.GhostStoredRun> Ghost { get; init; } = [];
 }
 public sealed record StoredRunSummary(Guid Id, DateTimeOffset? StartedUtc, string Name, string Source,
-    TimeSpan? TotalActive, MeasuredStatistics? Total, string ExportLabel, bool Synthetic, string? StartZone, int? StartOffset);
+    TimeSpan? TotalActive, MeasuredStatistics? Total, string ExportLabel, bool Synthetic, string? StartZone, int? StartOffset)
+{
+    public bool EndedEarly { get; init; }
+    public int? CompletedWorkIntervals { get; init; }
+}
 public sealed record StoredRunDetail(StoredRunSummary Summary, MeasuredStatistics? Main, TimeSpan? MainActive,
     TimeSpan? TotalElapsed, TimeSpan? MainElapsed, TimeSpan? Warmup, TimeSpan? Cooldown,
     IReadOnlyList<TimedPhase>? Plan, CoreTargets? Targets, IReadOnlyList<HeartRateZone>? Zones)
@@ -45,11 +49,15 @@ public static class StoredRunProjection
 
     public static StoredRunSummary Summary(StoredRunRow row, bool interrupted = false)
     {
-        if (row.Status != (interrupted ? "interrupted" : "finished") || row.Id == Guid.Empty)
+        var endedEarly = row.Status == "ended_early";
+        if ((interrupted ? row.Status != "interrupted" : row.Status is not ("finished" or "ended_early")) || row.Id == Guid.Empty)
             throw new InvalidDataException("The stored recording status does not match this view.");
         using var document = JsonDocument.Parse(row.Checkpoint);
         var checkpoint = document.RootElement;
         ValidateCheckpoint(checkpoint);
+        if (StoredMeasurementProjection.IsEarlyEnd(checkpoint) != endedEarly)
+            throw new InvalidDataException("The stored early-end status conflicts with the checkpoint.");
+
         var template = row.Template is null ? null : JsonSerializer.Deserialize<CoreTemplate>(row.Template);
         if (template is not null && (string.IsNullOrWhiteSpace(template.TemplateId) || string.IsNullOrWhiteSpace(template.Source) || template.TemplateRevision <= 0))
             throw new InvalidDataException("Stored source metadata is malformed.");
@@ -68,8 +76,14 @@ public static class StoredRunProjection
         return new(row.Id, DateTimeOffset.TryParse(row.StartedUtc, CultureInfo.InvariantCulture, DateTimeStyles.None, out var utc) ? utc : null,
             template?.ShortcutName ?? title,
             template is null ? "Source unavailable" : $"{template.Source} · {template.ProtocolId ?? template.TemplateId} · revision {template.TemplateRevision}",
-            Duration(checkpoint, "TotalActiveTime"), statistics?.Total, interrupted ? "Not exported · interrupted" : ExportLabel(row), statistics?.HasSyntheticTime == true,
-            start?.TimeZoneId, offset);
+            Duration(checkpoint, "TotalActiveTime"), statistics?.Total,
+            interrupted ? "Not exported · interrupted" : endedEarly ? "Not exported · local only" : ExportLabel(row),
+            statistics?.HasSyntheticTime == true, start?.TimeZoneId, offset)
+        {
+            EndedEarly = endedEarly,
+            CompletedWorkIntervals = endedEarly && template?.TemplateId == "C1"
+                ? Read<CompletedPhase[]>(checkpoint, "Completed")?.Count(static phase => phase?.Plan?.Kind == RunPhase.Work) : null
+        };
     }
 
     public static StoredRunDetail Detail(ExportJournalSnapshot stored, string? attemptJson)
@@ -107,12 +121,16 @@ public static class StoredRunProjection
                 throw new InvalidDataException("Malformed stored phase facts.");
             }
 
-            var finish = boundaries.SingleOrDefault(boundary => boundary.PreviousPhaseIndex == plan.Length - 1 && boundary.NextPhaseIndex is null);
+            var terminalIndex = summary.EndedEarly ? completed?.Length : plan.Length - 1;
+            var finish = boundaries.SingleOrDefault(boundary => boundary.PreviousPhaseIndex == terminalIndex && boundary.NextPhaseIndex is null);
             if (finish is { EffectiveElapsedMilliseconds: >= 0 }) elapsed = TimeSpan.FromMilliseconds(finish.EffectiveElapsedMilliseconds);
             var first = Array.FindIndex(plan, static phase => phase.Kind is RunPhase.Work or RunPhase.Recovery);
             var last = Array.FindLastIndex(plan, static phase => phase.Kind is RunPhase.Work or RunPhase.Recovery);
             var begin = first == 0 ? 0L : boundaries.SingleOrDefault(boundary => boundary.NextPhaseIndex == first)?.EffectiveElapsedMilliseconds;
-            var end = boundaries.SingleOrDefault(boundary => boundary.PreviousPhaseIndex == last && boundary.NextPhase is not (RunPhase.Work or RunPhase.Recovery))?.EffectiveElapsedMilliseconds;
+            var end = summary.EndedEarly && finish?.PreviousPhase is RunPhase.Work or RunPhase.Recovery
+                ? finish.EffectiveElapsedMilliseconds
+                : boundaries.SingleOrDefault(boundary => boundary.PreviousPhaseIndex == last
+                    && boundary.NextPhase is not (RunPhase.Work or RunPhase.Recovery))?.EffectiveElapsedMilliseconds;
             if (first >= 0 && begin is >= 0 && end >= begin) mainElapsed = TimeSpan.FromMilliseconds(end.Value - begin.Value);
         }
         return new(summary, statistics?.Main, Duration(checkpoint, "MainActiveTime"), elapsed, mainElapsed,

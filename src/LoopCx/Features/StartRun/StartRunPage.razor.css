@@ -18,6 +18,26 @@ main {
     align-self: flex-start;
 }
 
+.settings-gear {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    padding: 0;
+}
+
+.work-heading {
+    color: var(--cx-accent);
+}
+
+.end-row {
+    margin-block: 12px;
+}
+
+#core-dialog .destructive {
+    --cx-button-border: #b28f8a;
+    color: #e4b7b0;
+}
+
 h2 {
     margin: 0 0 12px;
     font-size: 1.5rem;

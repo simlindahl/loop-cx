@@ -267,6 +267,16 @@ On 3 December 2026 Simon approved implementation of the displayed [revision 22 s
 
 Revision 22 supersedes the revision 17 opening timing for eligible cold launches with motion enabled. It gives the first app-owned visible lockup at least two seconds before the shared move, with a 1,750 ms trace. The drawing and landing share `cubic-bezier(.8, 0, .2, 1)`. Android prepares the view in parallel and uses actual readiness in place of the simulated fast and slow times. The [owning UX specification](../knowledge/ux-design.md#launch-timing-revision-22) defines accessibility and runtime verification.
 
+## Launch trace revision 31 approval
+
+On 3 December 2026 Simon approved Android implementation in [#155](https://github.com/simlindahl/loop-cx/issues/155) of the displayed [revision 31 variant with fine monochrome traces](mockups/launch-trace/index.html). The exact playable HTML SHA-256 is `f9bfd352183f556f0ad62898465fc4eb753cc100efcb7d3c3a3a6e00128f8007`. The portable copy removes one trailing space from the bundled font license comment, SHA-256 `e0f98c3d80e906d5e27949825d518a21fc7f56980f0aea6213953084b45d9899`. The narrower partial cuts are part of the approval. The review controls simulate readiness and are only for the study.
+
+The approval covers the app-owned launch opening and shared landing. The [owning UX specification](../knowledge/ux-design.md#launch-trace-revision-31) defines the superseding opening behavior and Android acceptance. Existing native launcher and system splash assets, app identity and destination wordmark are unchanged.
+
+## Work and early-end revision 10 approval
+
+On 3 December 2026 Simon approved [revision 10](mockups/work-end/index.html) for [#147](https://github.com/simlindahl/loop-cx/issues/147). The exact playable HTML SHA-256 is `ebf2aab57918aca3b4a321db96a094d2197305642b3310a295eb4349a90c3f4e`. The portable copy remaps the revision 6 decision link and keeps the revision 9 attribution as text, SHA-256 `dc25b7dd6dd0ea2583b9e81e19ba0976aecb43077f40a3bee702c7091fd3f2eb`. The approval covers the focused Work layout, Training Settings gear and the Keep Running, local Save and confirmed Discard outcomes. Other prototype surfaces retain their separately governed behavior. The [owning UX specification](../knowledge/ux-design.md#work-and-early-end-revision-10) links the runtime and durability acceptance.
+
 ## C2 chooser revision 11 approval
 
 On 3 December 2026 Simon approved the [revision 11 C2 chooser](mockups/c2-chooser/index.html) for [#150](https://github.com/simlindahl/loop-cx/issues/150). The exact playable HTML SHA-256 is `c6d902a9b55da29b3da4fb0f1cf39421261c620de35a68b072dbdca3df565497`. The portable copy remaps the revision 6 decision link and keeps the revision 9 attribution as text, SHA-256 `c2e75d9529e8c4559bb29ebae798dde0ab5facadaede946edbbe22a7697b8c90`. Approval applies to the single C2 card, the variant chooser, compact options, and C2.2 for new Race recordings while retaining old C2.3 recordings. The synthetic variant detail buttons illustrate the layout. The [workout specification](../knowledge/running-workouts.md#steady-protocols-and-manual-race-finish) owns applicable settings and recorded behavior.

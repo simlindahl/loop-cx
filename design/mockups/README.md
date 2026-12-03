@@ -52,6 +52,14 @@ This reference runs synthetic interactions only in browser memory, offline, usin
 In the large index.html gallery, the index and captions are review tools, not app UI. Clicking an action follows an anchor to a static example. No data changes; forms are read-only and switches illustrate states. No JavaScript, sensor access, Android permissions, GPS, storage, speech or export runs. Times and measurements are synthetic. The lock screen, notification shade and share sheet belong to Android and may look different on a phone. The map is deliberately a labelled placeholder.
 
 <a id="använd-vid-implementation"></a>
+## Approved launch trace reference
+
+The [revision 31 launch trace](launch-trace/index.html) with the finer monochrome breaks supersedes revision 22's app-owned opening as recorded in the [approval](../decision.md#launch-trace-revision-31-approval). Simulated load and replay controls belong to the standalone study. The [UX specification](../../knowledge/ux-design.md#launch-trace-revision-31) owns Android behavior.
+
+## Approved Work and early-end reference
+
+The [revision 10 Work study](work-end/index.html) is approved for the compact Work surface, Training Settings gear and early-end confirmation. Its test data and playback controls are synthetic. See the [approval](../decision.md#work-and-early-end-revision-10-approval) and [owning UX specification](../../knowledge/ux-design.md#work-and-early-end-revision-10).
+
 ## Approved C2 chooser reference
 
 The [revision 11 C2 study](c2-chooser/index.html) is approved for the one-card selection and compact workout options. See the [approval](../decision.md#c2-chooser-revision-11-approval) and [owning UX specification](../../knowledge/ux-design.md#c2-chooser-revision-11).

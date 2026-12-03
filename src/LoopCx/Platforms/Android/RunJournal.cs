@@ -174,7 +174,90 @@ public sealed class RunJournal : SQLiteOpenHelper
         if (enabled)
             db.ExecSQL($"CREATE TEMP TRIGGER loop_save_probe_failure BEFORE INSERT ON runs WHEN NEW.id = '{runId}' BEGIN SELECT RAISE(ABORT, 'isolated save failure'); END");
     }
+
+    private Guid? coreDiscardReadFailureOwner;
+
+    internal void SetCoreEndFailureForProbe(Guid runId, string command)
+    {
+        coreDiscardReadFailureOwner = command == "core-discard-irrecoverable-on" ? runId : null;
+        var db = WritableDatabase!;
+        db.ExecSQL("DROP TRIGGER IF EXISTS temp.loop_early_save_probe_failure");
+        db.ExecSQL("DROP TRIGGER IF EXISTS temp.loop_discard_probe_failure");
+        if (command == "core-early-save-failure-on")
+        {
+            db.ExecSQL($"CREATE TEMP TRIGGER loop_early_save_probe_failure BEFORE INSERT ON runs WHEN NEW.id = '{runId}' AND NEW.status = 'ended_early' BEGIN SELECT RAISE(ABORT, 'isolated early save failure'); END");
+        }
+        else if (command == "core-discard-failure-on")
+        {
+            db.ExecSQL($"CREATE TEMP TRIGGER loop_discard_probe_failure BEFORE DELETE ON runs WHEN OLD.id = '{runId}' BEGIN SELECT RAISE(ABORT, 'isolated discard failure'); END");
+        }
+    }
 #endif
+
+    internal void DiscardCoreRecording(Guid owner)
+    {
+#if DEBUG
+        if (coreDiscardReadFailureOwner == owner)
+            throw new RunSaveReadException("The stored recording could not be verified. Nothing was discarded.");
+#endif
+        var arguments = new[] { owner.ToString() };
+        try
+        {
+            var db = WritableDatabase!;
+            db.BeginTransaction();
+            try
+            {
+                if (HasOutbox(db, arguments))
+                    throw new RunSaveReadException("This recording has material in the export queue. Nothing was discarded.");
+
+                using var recording = db.RawQuery("SELECT status, checkpoint FROM runs WHERE id = ?", arguments)!;
+                var hasRecording = recording.MoveToFirst();
+                if (hasRecording)
+                {
+                    using var document = JsonDocument.Parse(recording.GetString(1)!);
+                    var checkpoint = document.RootElement;
+                    ExportRunV1.RequireCore(checkpoint);
+                    if (recording.GetString(0) != "recording" || !checkpoint.TryGetProperty("Snapshot", out var snapshot)
+                        || !snapshot.TryGetProperty("Id", out var id) || !id.TryGetGuid(out var frozenOwner) || frozenOwner != owner
+                        || !snapshot.TryGetProperty("Phase", out var phase) || phase.GetString() == "Finished")
+                    {
+                        throw new RunSaveReadException("The current recording could not be verified. Nothing was discarded.");
+                    }
+                }
+                else
+                {
+                    using var orphan = db.RawQuery("SELECT run_id FROM locations WHERE run_id = ? UNION ALL "
+                        + "SELECT run_id FROM heart_rate WHERE run_id = ? UNION ALL SELECT run_id FROM run_events WHERE run_id = ? LIMIT 1",
+                        [arguments[0], arguments[0], arguments[0]])!;
+                    if (orphan.MoveToFirst()) throw new RunSaveReadException("Stored data has no matching recording. Nothing was discarded.");
+                }
+
+                db.Delete("locations", "run_id = ?", arguments);
+                db.Delete("heart_rate", "run_id = ?", arguments);
+                db.Delete("run_events", "run_id = ?", arguments);
+                if (db.Delete("runs", "id = ? AND status = 'recording'", arguments) != (hasRecording ? 1 : 0))
+                    throw new RunSaveReadException("The recording changed. Nothing was discarded.");
+
+                db.SetTransactionSuccessful();
+            }
+            finally { db.EndTransaction(); }
+        }
+        catch (SQLiteException error)
+        {
+            if (ClassifyNativeFailure(error) is RunSaveReadException storage) throw storage;
+            throw new IOException("The workout could not be discarded. Try again.", error);
+        }
+        catch (Exception error) when (error is JsonException or InvalidDataException or InvalidOperationException)
+        {
+            throw new RunSaveReadException("The stored recording could not be verified. Nothing was discarded.", error);
+        }
+    }
+
+    private static bool HasOutbox(SQLiteDatabase db, string[] arguments)
+    {
+        using var queue = db.RawQuery("SELECT 1 FROM export_queue WHERE run_id = ?", arguments)!;
+        return queue.MoveToFirst();
+    }
 
     private void CommitTransaction(RunSaveBatch batch)
     {
@@ -195,6 +278,10 @@ public sealed class RunJournal : SQLiteOpenHelper
                     throw new InvalidDataException("Zero elapsed requires the exact recorded explicit End event in this terminal batch.");
             }
             else ExportRunV1.RequireCore(document.RootElement);
+
+            var earlyMarker = StoredMeasurementProjection.IsEarlyEnd(document.RootElement);
+            if (state.EndedEarly != earlyMarker || state.EndedEarly && (ghost is not null || !state.Finished))
+                throw new InvalidDataException("Early-end journal identity or terminal facts disagree.");
         }
         catch (Exception error) when (error is JsonException or InvalidDataException or ArgumentException)
         { throw new RunSaveReadException("The pending checkpoint is unsupported. No overwrite was attempted.", error); }
@@ -204,16 +291,24 @@ public sealed class RunJournal : SQLiteOpenHelper
         {
             try
             {
-                using var existing = db.RawQuery("SELECT checkpoint FROM runs WHERE id = ?", [state.Id.ToString()])!;
+                var arguments = new[] { state.Id.ToString() };
+                if (state.EndedEarly && HasOutbox(db, arguments))
+                    throw new RunSaveReadException("This recording already has material in the export queue. Nothing was overwritten.");
+
+                using var existing = db.RawQuery("SELECT checkpoint, status FROM runs WHERE id = ?", arguments)!;
                 if (existing.MoveToFirst())
                 {
                     var stored = existing.GetString(0)!;
                     if (RunSaveRevision.AlreadyCommitted(stored, state))
                     {
                         // A previous commit may have succeeded before its local return failed.
+                        if (state.EndedEarly && existing.GetString(1) != "ended_early")
+                            throw new RunSaveReadException("Stored early-end status conflicts with the pending save.");
                         db.SetTransactionSuccessful();
                         return;
                     }
+                    if (state.EndedEarly && existing.GetString(1) != "recording")
+                        throw new RunSaveReadException("The recording already has a terminal outcome. Nothing was overwritten.");
                 }
             }
             catch (SQLiteException error) when (error is SQLiteDiskIOException or SQLiteAccessPermException)
@@ -225,7 +320,9 @@ public sealed class RunJournal : SQLiteOpenHelper
             values.Put("started_utc", state.StartedUtc.ToString("O"));
             values.Put("observed_utc", state.ObservedUtc.ToString("O"));
             values.Put("elapsed_ms", state.ElapsedMilliseconds);
-            values.Put("status", ghost?.Snapshot.Clock.State == GhostClockState.Incomplete ? "incomplete" : state.Finished ? "finished" : "recording");
+            var status = ghost?.Snapshot.Clock.State == GhostClockState.Incomplete ? "incomplete"
+                : state.EndedEarly ? "ended_early" : state.Finished ? "finished" : "recording";
+            values.Put("status", status);
             values.Put("initial_plan", state.OriginalPlan);
             values.Put("template_metadata", state.TemplateMetadata);
             if (state.HeartRateMetadata is not null) values.Put("heart_rate_metadata", state.HeartRateMetadata);
@@ -285,7 +382,7 @@ public sealed class RunJournal : SQLiteOpenHelper
                 FailGhostProbe(state.Id, afterCommit: false);
 #endif
             }
-            else if (state.Finished)
+            else if (state.Finished && !state.EndedEarly)
             {
                 using var queued = db.CompileStatement("INSERT OR IGNORE INTO export_queue (run_id, status) VALUES (?, ?)")!;
                 queued.BindString(1, state.Id.ToString());
@@ -370,7 +467,7 @@ public sealed class RunJournal : SQLiteOpenHelper
         db.BeginTransactionNonExclusive();
         try
         {
-            using var cursor = db.RawQuery("SELECT r.id, r.started_utc, r.status, r.template_metadata, r.checkpoint, q.status, q.attempt_json FROM runs r LEFT JOIN export_queue q ON q.run_id = r.id WHERE r.status IN ('finished', 'incomplete') ORDER BY julianday(r.started_utc) DESC, r.id", null)!;
+            using var cursor = db.RawQuery("SELECT r.id, r.started_utc, r.status, r.template_metadata, r.checkpoint, q.status, q.attempt_json FROM runs r LEFT JOIN export_queue q ON q.run_id = r.id WHERE r.status IN ('finished', 'incomplete', 'ended_early') ORDER BY julianday(r.started_utc) DESC, r.id", null)!;
             while (cursor.MoveToNext())
             {
                 if (!Guid.TryParse(cursor.GetString(0), out var id)) { unreadable++; continue; }
@@ -625,7 +722,7 @@ public sealed class RunJournal : SQLiteOpenHelper
                 var status = row.GetString(0);
                 var confirmed = !row.IsNull(3) && DateTimeOffset.TryParseExact(row.GetString(3), "O", System.Globalization.CultureInfo.InvariantCulture,
                     System.Globalization.DateTimeStyles.None, out _);
-                if (status != "finished" && !(status == "interrupted" && confirmed))
+                if (status is not ("finished" or "ended_early") && !(status == "interrupted" && confirmed))
                     throw new InvalidDataException("Route reads require a finished or confirmed partial recording.");
                 var owner = RunService.Snapshot;
                 if (owner?.Id == id && (owner.Phase != "Finished" || owner.Storage?.State != "saved"))

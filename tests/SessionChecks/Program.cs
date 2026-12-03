@@ -58,6 +58,26 @@ session.SkipPreparation();
 Require(session.IsFinished, "Cooldown can be skipped.");
 Require(session.Completed[^1].ActiveTime == Minutes(0.5), "Preserve actual cooldown.");
 
+foreach (var startPaused in new[] { false, true })
+{
+    // Arrange
+    var early = Example();
+    early.Advance(Minutes(9));
+    if (startPaused) early.Pause();
+
+    // Act
+    var ended = early.TryEndEarly();
+    early.Advance(Minutes(30));
+
+    // Assert
+    Require(ended && early.IsFinished && early.EndedEarly && early.Current is null,
+        "Explicit early end terminates the current timed Core recording.");
+    Require(early.PhaseIndex == 3 && early.PhaseActiveTime == Minutes(1) && early.MainActiveTime == Minutes(6)
+        && early.TotalActiveTime == Minutes(9) && early.Completed.Count(phase => phase.Plan.Kind == RunPhase.Work) == 1,
+        "Early end keeps one genuinely completed effort and the actual partial second effort.");
+    Require(!early.TryEndEarly() && !early.Resume(), "A stale command cannot replace the terminal recording.");
+}
+
 var progressSession = Example();
 progressSession.Advance(Minutes(1));
 Require(progressSession.PhaseProgress == (Minutes(1), Minutes(3)), "Progress starts with the active phase's elapsed and planned time.");

@@ -272,7 +272,7 @@ export function open(opener, owner) {
     const dialog = document.getElementById('core-dialog');
     trigger = opener;
     lastDisclosure = document.getElementById('target-fields')?.dataset.targetMode;
-    cancel = event => { event.preventDefault(); owner.invokeMethodAsync('CloseDialog'); };
+    cancel = event => { event.preventDefault(); owner.invokeMethodAsync('DismissDialog'); };
     keys = event => {
         if (event.key !== 'Tab') return;
         const controls = [...dialog.querySelectorAll('button, input, select')]

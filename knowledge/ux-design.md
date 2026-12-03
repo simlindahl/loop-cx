@@ -156,6 +156,14 @@ When an app destination or dismissible dialog owns Back, an Android edge gesture
 
 Acceptance for [#149](https://github.com/simlindahl/loop-cx/issues/149): in Android gesture navigation, open a saved run and its split details. Swipe inward from either edge to return one level to the same run and restore its opener. Repeat through nested Settings and a dismissible dialog. When a workout is active, Back from an in-app destination returns to the same workout without changing its state. Test the real root and native Back button as well.
 
+## Work and early-end revision 10
+
+The [approved study](../design/decision.md#work-and-early-end-revision-10-approval) refines the Core Work surface. The compact shared wordmark remains. Use lime for the phase and repetition heading. Keep live pace and heart rate, the pause/resume action, and the Total and Split table visible. Leave the top-left metric header visually blank with its accessible meaning retained. Add Avg HR in bpm with independent Whole and current Split availability, using the existing time-weighted aggregates. A missing aggregate is unavailable even when the other scope has a value. Hide the large app title, header Settings and bottom Training/History/Settings navigation on the active Work surface. Training opens Settings exclusively from a top-right gear with an accessible name and a 48 dp target. History remains reachable from Training.
+
+In the live view for a timed Core session, End workout opens a dismissible dialog with Keep Running as the focused primary action, Save and Discard. Keep Running, cancellation and Android Back preserve the same run and active or paused state. Discard opens a separate confirmation focused on Cancel. Cancelling returns to the first dialog and restores its opener. Confirmed discard returns to Training after the owning operation succeeds. Save opens the recorded result only after local persistence succeeds. The [workout rules](running-workouts.md#early-end-of-a-core-workout) and [storage contract](integrations-data.md#early-end-and-discard-persistence) own the outcomes and failure behavior.
+
+Acceptance for [#147](https://github.com/simlindahl/loop-cx/issues/147): at standard and 200% Android text, inspect Work and Training and exercise all three choices from active and paused Work. Verify focus restoration and unchanged run on Back. Verify that only explicit, confirmed discard removes the current run, and that Save opens Ended early only after local persistence. Exercise a recoverable failure for each terminal action and check that Retry completes the same operation without false success. Race Finish and Ghost retain their existing paths.
+
 ## C2 chooser revision 11
 
 Use the [approved study](../design/decision.md#c2-chooser-revision-11-approval) for one C2 Training card, defaulting to Easy, and one Change action for its variants under Workout options. Apply changes the card and its eligible actions, and Start runs that variant. Cancel and Android Back keep the prior selection and return focus to Change. Keep one compact row per workout group. Place detailed settings and shortcut management in More options, with History and Ghost Run still reachable. Easy settings and Race behavior remain separate as specified in the [workout contract](running-workouts.md#steady-protocols-and-manual-race-finish).
@@ -180,11 +188,23 @@ Acceptance for [#148](https://github.com/simlindahl/loop-cx/issues/148):
 
 ## Launch timing revision 22
 
+[Revision 31](#launch-trace-revision-31) supersedes this revision’s app-owned opening treatment. The timing and readiness constraints continue to apply.
+
 The [approved study](../design/decision.md#launch-timing-revision-22-approval) applies only to eligible cold app-icon starts with motion enabled. Show the app-owned static icon and centered LOOP on Basalt on the first presented frame. Give that opening at least 2,000 ms of visible presentation before docking. Start the trace after a brief still frame and draw for 1,750 ms. Use `cubic-bezier(.8, 0, .2, 1)` for both the trace and the shared icon-and-wordmark landing.
 
 Prepare the first destination in parallel. Begin the 850 ms landing when the opening minimum and actual destination readiness both hold. Retain the completed outline during a slower load. Start the 300 ms content reveal 90 ms before landing ends. Concealed destination actions remain out of pointer, keyboard and accessibility traversal until they begin to appear. Once they are visible, ordinary focus and interaction can settle decoration. If an applicable motion preference disables the sequence, show ready content immediately and keep the static loading brand if the view is pending. Preserve revision 17 cold-start eligibility, native system splash, warm/recreated entries and recording continuity.
 
 Acceptance for [#153](https://github.com/simlindahl/loop-cx/issues/153): compare eligible cold launches whose destination is ready before and after the opening minimum. A fast readiness still shows the full drawing before the move, while a slower readiness holds the outline without a second artificial delay. Verify both curves, synchronized landing and late content reveal, concealed controls, and static fallback when reduced motion applies before or during opening. Verify at standard and 200% text and confirm warm or ongoing-workout entry skips the sequence.
+
+## Launch trace revision 31
+
+The [approved revision 31 variant](../design/decision.md#launch-trace-revision-31-approval) supersedes revision 22's app-owned static icon during opening. Preserve revision 22's cold app-icon eligibility, actual destination readiness, minimum app-owned presentation of 2,000 ms, brief lead-in, 1,750 ms trace, 850 ms shared landing, 300 ms content reveal beginning 90 ms before landing ends, and shared trace and landing easing. Android's system splash and the compact destination wordmark retain their existing contracts.
+
+The first motion-enabled app-owned frame uses plain Basalt. The centered LOOP lettering starts at zero opacity, 96% scale and −0.06 em tracking and reaches full opacity, full scale and +0.04 em as the outline is drawn around it on the same timeline. The outline compacts into the icon and the lettering contracts into the final header tracking during the single shared move. There is no separate static icon before the drawing. While drawing or holding the completed outline for readiness, one shared mask cuts monochrome horizontal gaps through the outline and letters. A second, faster partial-opacity layer contributes finer breaks. Both treatments end as the move starts.
+
+When motion is reduced, the app-owned loading view shows a static centered LOOP word if readiness is pending, then the ready view immediately shows the compact corner wordmark and usable content. Warm launches, recreation and active-recording recovery retain the existing skip behavior.
+
+Acceptance for [#155](https://github.com/simlindahl/loop-cx/issues/155): on an eligible Android cold app-icon launch at standard and 200% text, observe no static center icon before drawing; verify the text and stroke reveal together, both mask layers appear during drawing or a slow hold only, and the stroke and text land together with no visible jump at the corner handoff. Compare fast and slow readiness and reduced motion before and during the trace. Verify the destination becomes usable at the established reveal boundary and warm or recovery entry does not replay the sequence.
 
 ## Approved motion and interaction system
 
