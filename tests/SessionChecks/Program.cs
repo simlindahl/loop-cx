@@ -679,7 +679,8 @@ soloRace.Session.Advance(Minutes(2));
 Require(soloRace.Session.PhaseProgress is null, "A manual-finish Race has no determinate progress.");
 Require(!soloRace.Session.IsFinished && soloRace.Session.Current is { EndsOnCommand: true }
     && soloRace.Session.FinishManualPhase() && !soloRace.Session.FinishManualPhase()
-    && soloRace.Session.Completed.Single().ActiveTime == Minutes(5) && soloRace.Template.IntendedHeartRateZone is null,
+    && soloRace.Session.Completed.Single().ActiveTime == Minutes(5) && soloRace.Template.IntendedHeartRateZone is null
+    && soloRace.Template.ProtocolId == "C2.2",
     "Race finishes only once on command, preserving active time separately from elapsed and with no Zone 2 target.");
 var longRace = CoreTemplate.Resolve(new(CoreTemplate.RaceProtocol), new());
 longRace.Session.Advance(Minutes(121));
@@ -697,7 +698,7 @@ var invalidCoreRequests = CoreProtocols.All.SelectMany(static protocol => new[]
     new CoreStartRequest("C1.2", Targets: new(CoreTargetMode.HeartRateZone, 6)),
     new CoreStartRequest(CoreTemplate.RaceProtocol, ContinuousMinutes: 45),
     new CoreStartRequest(CoreTemplate.RaceProtocol, Targets: new(CoreTargetMode.HeartRateZone, 2)),
-    new CoreStartRequest("C2.2") ]).ToArray();
+    new CoreStartRequest("C2.3") ]).ToArray();
 
 // Act
 var coreRejected = invalidCoreRequests.Select(request =>

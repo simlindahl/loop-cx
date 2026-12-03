@@ -360,6 +360,45 @@ try:
     # Return to normal scale before selecting the second Core card.
     adb("shell", "settings", "put", "system", "font_scale", "1.0")
     open_app()
+    button(reachable_button("c2-variants-options", "Workout options"), "Workout options", tap=True)
+    button(reachable_button("c2-choose-race", "Change C2 workout"), "Change C2 workout", tap=True)
+    choose_race = capture("c2-chooser-default", "Choose a C2 workout")
+    button(choose_race, "C2.2 · Race", tap=True)
+    button(capture("c2-chooser-apply-race", "Apply"), "Apply", tap=True)
+    race_card = capture("c2-race-card", "Start Race")
+    assert not any("Start Easy" in (n.get("text"), n.get("content-desc")) for n in race_card.iter("node"))
+    button(reachable_button("race-start", "Start Race"), "Start Race", tap=True)
+    race = wait_snapshot(lambda s: (s.get("FrozenTemplate") or {}).get("ProtocolId") == "C2.2"
+        and s["Phase"] == "Work")
+    assert race["RemainingSeconds"] is None
+    reachable_text("race-elapsed-clock", "race time")
+    button(reachable_button("race-pause", "Pause"), "Pause", tap=True)
+    paused_race = wait_snapshot(lambda s: s["Id"] == race["Id"] and s["Paused"])
+    time.sleep(2)
+    still_paused = wait_snapshot(lambda s: s["Id"] == race["Id"] and s["Paused"]
+        and s["Statistics"]["ObservedElapsed"] != paused_race["Statistics"]["ObservedElapsed"])
+    assert still_paused["ActiveSeconds"] == paused_race["ActiveSeconds"]
+    button(reachable_button("race-resume", "Resume"), "Resume", tap=True)
+    wait_snapshot(lambda s: s["Id"] == race["Id"] and not s["Paused"])
+    button(reachable_button("race-finish", "Finish"), "Finish", tap=True)
+    capture("race-saved", "Saved on this device")
+    reachable_text("race-stored-clock", "race time")
+    button(reachable_button("race-stored-done", "Done"), "Done", tap=True)
+    capture("race-finished-training", "Start Race")
+    button(reachable_button("c2-variant-options-after-race", "Workout options"), "Workout options", tap=True)
+    change_label = "Change C2 workout"
+    for dismissal in ["Cancel", "Back"]:
+        button(reachable_button("c2-change-before-" + dismissal, change_label), change_label, tap=True)
+        chooser = capture("c2-chooser-before-" + dismissal, "Choose a C2 workout")
+        button(chooser, "C2.1 · Easy", tap=True)
+        if dismissal == "Cancel":
+            button(capture("c2-chooser-cancel", "Cancel"), "Cancel", tap=True)
+        else:
+            adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        capture("c2-race-retained-after-" + dismissal, "Start Race")
+    button(reachable_button("c2-change-to-easy", change_label), change_label, tap=True)
+    button(capture("c2-chooser-easy", "Choose a C2 workout"), "C2.1 · Easy", tap=True)
+    button(capture("c2-apply-easy", "Apply"), "Apply", tap=True)
     c2_idle = capture("c2-idle", "Start Easy")
     c2_start = reachable_button("idle-start-c2", "Start Easy")
     c2_tapped_at = time.monotonic()
@@ -387,24 +426,6 @@ try:
     capture("c2-saved", "Saved on this device")
     button(reachable_button("c2-saved-back", "Done"), "Done", tap=True)
     capture("c2-finished", "Start Easy")
-    button(reachable_button("race-card", "C2.3 · Race"), "C2.3 · Race", tap=True)
-    button(reachable_button("race-start", "Start Race"), "Start Race", tap=True)
-    race = wait_snapshot(lambda s: (s.get("FrozenTemplate") or {}).get("ProtocolId") == "C2.3"
-        and s["Phase"] == "Work")
-    assert race["RemainingSeconds"] is None
-    reachable_text("race-elapsed-clock", "race time")
-    button(reachable_button("race-pause", "Pause"), "Pause", tap=True)
-    paused_race = wait_snapshot(lambda s: s["Id"] == race["Id"] and s["Paused"])
-    time.sleep(2)
-    still_paused = wait_snapshot(lambda s: s["Id"] == race["Id"] and s["Paused"]
-        and s["Statistics"]["ObservedElapsed"] != paused_race["Statistics"]["ObservedElapsed"])
-    assert still_paused["ActiveSeconds"] == paused_race["ActiveSeconds"]
-    button(reachable_button("race-resume", "Resume"), "Resume", tap=True)
-    wait_snapshot(lambda s: s["Id"] == race["Id"] and not s["Paused"])
-    button(reachable_button("race-finish", "Finish"), "Finish", tap=True)
-    capture("race-saved", "Saved on this device")
-    reachable_text("race-stored-clock", "race time")
-    reachable_button("race-stored-done", "Done")
     adb("shell", "am", "force-stop", PACKAGE)
     with tempfile.TemporaryDirectory() as temporary:
         db_path = Path(temporary) / "synthetic.db"
@@ -449,7 +470,11 @@ try:
             race_phase, = json.loads(race_plan)
             assert race_phase["Duration"] is None and race_phase["TargetRpe"] is None
             race_facts = json.loads(race_checkpoint)
-            assert race_facts["Snapshot"]["FrozenTemplate"]["ProtocolId"] == "C2.3"
+            assert race_facts["Snapshot"]["FrozenTemplate"]["ProtocolId"] == "C2.2"
+            race_metadata, = db.execute("SELECT template_metadata FROM runs WHERE id=?", (race["Id"],)).fetchone()
+            assert json.loads(race_metadata) == race_facts["Snapshot"]["FrozenTemplate"]
+            assert race_facts["Snapshot"]["FrozenTemplate"].get("Targets") is None
+            assert race_facts["Snapshot"]["FrozenTemplate"].get("ShortcutId") is None
             hours, minutes, seconds = map(float, race_facts["TotalActiveTime"].split(":"))
             assert race_elapsed_ms >= (hours * 3600 + minutes * 60 + seconds + 1) * 1000
             assert db.execute("SELECT COUNT(*) FROM run_events WHERE run_id=? AND command='finish-race'",

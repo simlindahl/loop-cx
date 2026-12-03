@@ -145,10 +145,20 @@ race_run["checkpoint"]["Plan"] = [race_phase]
 race_run["checkpoint"]["Snapshot"]["RemainingSeconds"] = None
 with tempfile.TemporaryDirectory() as temporary:
     target = Path(temporary) / "manual-race.json"
-    validator.validate(race)
-    target.write_text(json.dumps(race), encoding="utf-8", newline="\n")
-    assert consumer.read_export(target)["resolvedPlan"] == [{"kind": "Work", "durationTicks": None, "targetRpe": None}]
-    for field, value in (("template", {"ProtocolId": "C2.1"}), ("originalPlan", [race_phase, race_phase])):
+    for protocol in ("C2.3", "C2.2"):
+        race_run["template"]["ProtocolId"] = protocol
+        validator.validate(race)
+        target.write_text(json.dumps(race), encoding="utf-8", newline="\n")
+        parsed = consumer.read_export(target)
+        assert parsed["resolvedPlan"] == [{"kind": "Work", "durationTicks": None, "targetRpe": None}]
+        assert parsed["template"]["ProtocolId"] == protocol
+    invalid_templates = [race_run["template"] | {field: value} for field, value in
+                         (("ProtocolId", "C2.1"), ("ProtocolId", "C2.4"), ("ProtocolRevision", True),
+                          ("TemplateId", "C1"), ("IntendedHeartRateZone", 2),
+                          ("Targets", {"Mode": 2, "Work": 2}))]
+    for field, value in [("template", template) for template in invalid_templates] + [
+            ("originalPlan", [race_phase, race_phase]),
+            ("originalPlan", [{"Kind": 1, "Duration": "00:45:00", "TargetRpe": 4}])]:
         wrong = copy.deepcopy(race)
         wrong["run"][field] = value
         target.write_text(json.dumps(wrong), encoding="utf-8", newline="\n")

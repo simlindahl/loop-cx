@@ -441,7 +441,36 @@ h3, p, small, dt {
     overflow-wrap: anywhere;
 }
 
-.workout-options section {
+.workout-option-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-block: 8px;
+}
+
+.workout-option-row h3 {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.more-workout-options {
+    margin-block-start: 8px;
+}
+
+.c2-variants .choice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-wrap: anywhere;
+}
+
+.c2-variants input {
+    flex-shrink: 0;
+}
+
+.more-workout-options section {
     margin-block: 16px;
 }
 

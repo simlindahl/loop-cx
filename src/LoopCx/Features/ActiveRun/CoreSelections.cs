@@ -6,7 +6,8 @@ public sealed record CoreShortcut(Guid Id, string Name, CoreStartRequest Request
 public sealed record CorePreferencesState(int Version, C1WarmupCooldownSettings WarmupCooldown, string SelectedProtocol,
     IReadOnlyList<CoreStartRequest> C1Selections, CoreStartRequest C2Selection, IReadOnlyList<CoreShortcut> Shortcuts,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AudioConfiguration? Audio = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SplitPolicy? Splits = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SplitPolicy? Splits = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool RaceSelected = false)
 {
     public static CorePreferencesState Default => new(1, new(), "C1.2",
         CoreProtocols.All.Select(static protocol => new CoreStartRequest(protocol.Id, protocol.DefaultCount)).ToArray(),
@@ -14,6 +15,9 @@ public sealed record CorePreferencesState(int Version, C1WarmupCooldownSettings 
 
     [JsonIgnore]
     public CoreStartRequest SelectedC1 => C1Selections.Single(request => request.ProtocolId == SelectedProtocol);
+
+    [JsonIgnore]
+    public CoreStartRequest SelectedC2 => RaceSelected ? new(CoreTemplate.RaceProtocol) : C2Selection;
 
     [JsonIgnore]
     public AudioConfiguration EffectiveAudio => Audio ?? new();
@@ -40,7 +44,7 @@ public sealed record CorePreferencesState(int Version, C1WarmupCooldownSettings 
             || !CoreTemplate.IsEasy(C2Selection.ProtocolId) ||
             !C1Selections.Any(request => request.ProtocolId == SelectedProtocol) ||
             Shortcuts.Any(static shortcut => shortcut.Id == Guid.Empty || string.IsNullOrWhiteSpace(shortcut.Name) || shortcut.Request.ShortcutId is not null || shortcut.Request.ShortcutName is not null
-                || shortcut.Request.ProtocolId == CoreTemplate.RaceProtocol) ||
+                || CoreTemplate.IsRaceProtocol(shortcut.Request.ProtocolId)) ||
             Shortcuts.Select(static shortcut => shortcut.Id).Distinct().Count() != Shortcuts.Count)
             throw new ArgumentException("Saved Core selections are invalid; original settings have been preserved.");
 

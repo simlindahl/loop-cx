@@ -48,6 +48,14 @@ internal static class CorePreferencesChecks
             || preparationSaved.Audio?.Interval != 5 || preparationSaved.Shortcuts.Count != 1)
             throw new InvalidOperationException("Intent-only saves must preserve other current settings and never restore removed shortcuts.");
 
+        var selectedRace = CorePreferences.Update(current => current with { RaceSelected = true });
+        var reopenedRace = CorePreferences.Load();
+        var selectedEasy = CorePreferences.Update(current => current with { RaceSelected = false });
+        if (cachedTraining.RaceSelected || selectedRace.SelectedC2 != new CoreStartRequest("C2.2")
+            || reopenedRace.SelectedC2 != selectedRace.SelectedC2 || selectedEasy.SelectedC2.ContinuousMinutes != 50
+            || selectedEasy.SelectedC2.Targets != target || selectedEasy.Shortcuts.Count != 1)
+            throw new InvalidOperationException("The C2 choice defaults to Easy, persists Race and keeps the separate Easy settings.");
+
         // Arrange: malformed persisted bytes must fail before the mutation or any write.
         const string corrupt = "{not valid settings";
         Microsoft.Maui.Storage.Preferences.Default.Set("core-preferences-v1", corrupt);

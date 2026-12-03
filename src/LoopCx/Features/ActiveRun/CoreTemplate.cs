@@ -15,7 +15,10 @@ public sealed record CoreTemplate(string TemplateId, string Source, string Categ
     public static CoreTemplate C1 { get; } = new("C1", "LOOP Core", "intervals", 2, null);
     public static CoreTemplate C2 { get; } = new("C2", "LOOP Core", "continuous", 1, 2);
     public const string EasyProtocol = "C2.1";
-    public const string RaceProtocol = "C2.3";
+    public const string RaceProtocol = "C2.2";
+    public const string HistoricalRaceProtocol = "C2.3";
+
+    public static bool IsRaceProtocol(string? protocolId) => protocolId is RaceProtocol or HistoricalRaceProtocol;
 
     public static bool IsEasy(string? protocolId) => protocolId is "C2" or EasyProtocol;
 

@@ -330,10 +330,10 @@
             </section>
             <section class="training-choice" data-core-card data-motion-group aria-labelledby="c2-heading">
                 <div>
-                    <h3 id="c2-heading">Easy run</h3>
-                    <p>@PlannedTime(statePreferences.C2Selection)</p>
+                    <h3 id="c2-heading">@SelectedC2Title</h3>
+                    <p>@(statePreferences.RaceSelected ? "Open-ended" : PlannedTime(statePreferences.C2Selection))</p>
                 </div>
-                <button type="button" aria-label="Start Easy" @onclick="() => Start(statePreferences.C2Selection)">Start</button>
+                <button type="button" aria-label="@(statePreferences.RaceSelected ? "Start Race" : "Start Easy")" @onclick="() => Start(statePreferences.SelectedC2)">Start</button>
             </section>
             @if (statePreferences.Shortcuts.Count > 0)
             {
@@ -349,39 +349,50 @@
             }
             <details class="core-disclosure workout-options" open="@restoreWorkoutOptions">
                 <summary>Workout options</summary>
-                <p>@LocationReadiness · @HeartRateReadiness</p>
-                <section aria-labelledby="c1-options">
-                    <h3 id="c1-options">C1 · @SelectedProtocol.Title</h3>
-                    <p>@CorePresentation.DoseExplanation(SelectedC1)</p>
-                    <p>@Times(SelectedC1)<small>@WarmupCooldown(SelectedC1)</small></p>
-                    <p>@TargetLabel(SelectedC1.Targets) · Splits: @SplitPolicy.Intervals.Label</p>
-                    <p>@SelectedProtocol.Purpose</p>
-                    <div class="actions">
-                        <button id="change-c1" type="button" @onclick="OpenVariant">Change</button>
-                        <button id="personalise-c1" type="button" @onclick='() => OpenTarget(SelectedC1, "personalise-c1")'>Personalise</button>
-                        <button id="shortcut-c1" type="button" class="text" @onclick='() => OpenShortcut(SelectedC1, "shortcut-c1")'>Save shortcut</button>
-                    </div>
-                </section>
-                <section aria-labelledby="easy-options">
-                    <h3 id="easy-options">C2 · Easy</h3>
-                    <p>@PlannedTime(statePreferences.C2Selection) · No warm-up or cool-down</p>
-                    <p>Intended Zone 2 · steady, conversational running</p>
-                    <p>@TargetLabel(statePreferences.C2Selection.Targets, true) · Splits: @statePreferences.EffectiveSplits.Label</p>
-                    <div class="actions">
-                        <button id="change-c2" type="button" @onclick="OpenDuration">Change</button>
-                        <button id="target-c2" type="button" @onclick='() => OpenTarget(statePreferences.C2Selection, "target-c2")'>Adapt target</button>
-                        <button id="shortcut-c2" type="button" class="text" @onclick='() => OpenShortcut(statePreferences.C2Selection, "shortcut-c2")'>Save shortcut</button>
-                    </div>
-                </section>
-                @if (statePreferences.Shortcuts.Count > 0)
-                {
-                    <button id="manage-shortcuts" type="button" @onclick="OpenManage">Manage shortcuts</button>
-                }
-            </details>
-            <details class="core-disclosure">
-                <summary>C2.3 · Race</summary>
-                <p id="race-purpose">Run your best time. The clock keeps running until you finish.</p>
-                <button type="button" class="primary" aria-describedby="race-purpose" @onclick="StartRace">Start Race</button>
+                <div class="workout-option-row">
+                    <h3>C1 · @SelectedProtocol.Title</h3>
+                    <button id="change-c1" type="button" aria-label="Change C1 workout" @onclick="OpenVariant">Change</button>
+                </div>
+                <div class="workout-option-row">
+                    <h3>@SelectedC2Title</h3>
+                    <button id="change-c2" type="button" aria-label="Change C2 workout" @onclick="OpenC2Variant">Change</button>
+                </div>
+                <details class="core-disclosure more-workout-options" open="@restoreWorkoutOptions">
+                    <summary>More options</summary>
+                    <p>@LocationReadiness · @HeartRateReadiness</p>
+                    <section aria-labelledby="c1-options">
+                        <h3 id="c1-options">C1 · @SelectedProtocol.Title</h3>
+                        <p>@CorePresentation.DoseExplanation(SelectedC1)</p>
+                        <p>@Times(SelectedC1)<small>@WarmupCooldown(SelectedC1)</small></p>
+                        <p>@TargetLabel(SelectedC1.Targets) · Splits: @SplitPolicy.Intervals.Label</p>
+                        <p>@SelectedProtocol.Purpose</p>
+                        <div class="actions">
+                            <button id="personalise-c1" type="button" @onclick='() => OpenTarget(SelectedC1, "personalise-c1")'>Personalise</button>
+                            <button id="shortcut-c1" type="button" @onclick='() => OpenShortcut(SelectedC1, "shortcut-c1")'>Save shortcut</button>
+                        </div>
+                    </section>
+                    <section aria-labelledby="c2-options">
+                        <h3 id="c2-options">@SelectedC2Title</h3>
+                        @if (statePreferences.RaceSelected)
+                        {
+                            <p>Open-ended · Finish manually</p>
+                        }
+                        else
+                        {
+                            <p>@PlannedTime(statePreferences.C2Selection) · Intended Zone 2 · No warm-up or cool-down</p>
+                            <p>@TargetLabel(statePreferences.C2Selection.Targets, true) · Splits: @statePreferences.EffectiveSplits.Label</p>
+                            <div class="actions">
+                                <button id="duration-c2" type="button" @onclick="OpenDuration">Change duration</button>
+                                <button id="target-c2" type="button" @onclick='() => OpenTarget(statePreferences.C2Selection, "target-c2")'>Adapt target</button>
+                                <button id="shortcut-c2" type="button" @onclick='() => OpenShortcut(statePreferences.C2Selection, "shortcut-c2")'>Save shortcut</button>
+                            </div>
+                        }
+                    </section>
+                    @if (statePreferences.Shortcuts.Count > 0)
+                    {
+                        <button id="manage-shortcuts" type="button" @onclick="OpenManage">Manage shortcuts</button>
+                    }
+                </details>
             </details>
             <button id="ghost-open" type="button" @onclick="() => OpenGhostCatalogue(null)">Ghost Run · Your routes</button>
         </section>
@@ -488,6 +499,26 @@
 <button type="submit" class="primary">Use changes</button>
 <button type="button" @onclick="CloseDialog">Cancel</button>
 </div>
+            </form>
+        }
+        else if (dialogMode == "variant-c2")
+        {
+            <form @onsubmit="SaveC2Variant" @onsubmit:preventDefault>
+                <fieldset class="c2-variants">
+                    <legend>C2 variant</legend>
+                    <label class="choice">
+                        <input type="radio" name="c2-variant" value="easy" aria-labelledby="variant-easy-title" aria-describedby="variant-easy-detail" checked="@(!draftRaceSelected)" autofocus="@(!draftRaceSelected)" @onchange="() => draftRaceSelected = false" />
+                        <span><strong id="variant-easy-title">C2.1 · Easy</strong><small id="variant-easy-detail">@PlannedTime(statePreferences.C2Selection) · Steady, conversational running</small></span>
+                    </label>
+                    <label class="choice">
+                        <input type="radio" name="c2-variant" value="race" aria-labelledby="variant-race-title" aria-describedby="variant-race-detail" checked="@draftRaceSelected" autofocus="@draftRaceSelected" @onchange="() => draftRaceSelected = true" />
+                        <span><strong id="variant-race-title">C2.2 · Race</strong><small id="variant-race-detail">Open-ended · Finish manually</small></span>
+                    </label>
+                </fieldset>
+                <div class="actions">
+                    <button type="button" @onclick="CloseDialog">Cancel</button>
+                    <button type="submit" class="primary">Apply</button>
+                </div>
             </form>
         }
         else if (dialogMode == "duration")

@@ -45,7 +45,7 @@ public static class GhostSourceEvidenceCodec
             || source.Locations is null || source.Events is null || source.Locations.Any(point => point is null)
             || source.Events.Any(item => item is null) || string.IsNullOrWhiteSpace(source.LocalStartProvenance))
             throw new InvalidDataException("Unsupported or malformed stored Ghost source evidence.");
-        var clock = GhostStoredSource.ReadFrozenClock(source.Checkpoint, source.Template, source.ObservedElapsedMilliseconds, source.StartedUtc);
+        var clock = GhostStoredSource.ReadFrozenClock(source.Checkpoint, source.OriginalPlan, source.Template, source.ObservedElapsedMilliseconds, source.StartedUtc);
         if (source.MainStartMilliseconds != clock.From || source.MainEndMilliseconds != clock.To
             || source.MainStartedLocal.UtcDateTime != clock.SourceUtc.AddMilliseconds(clock.From).UtcDateTime
             || source.MainTimeZoneId != clock.Start.TimeZoneId
@@ -77,7 +77,11 @@ public static class GhostStoredSource
         DistancePolicy.Pilot.MaximumAccuracyMetres, DistancePolicy.Pilot.MaximumSpeedMetresPerSecond);
 
     public static bool IsRaceSource(CoreTemplate? template, IReadOnlyList<TimedPhase>? plan) =>
-        template is { TemplateId: "C2", Category: "continuous", ProtocolId: CoreTemplate.RaceProtocol }
+        template is { TemplateId: "C2", Category: "continuous" }
+        && (template.ProtocolId == CoreTemplate.HistoricalRaceProtocol
+            || template is { ProtocolId: CoreTemplate.RaceProtocol, TemplateRevision: 3, ProtocolRevision: 1,
+                IntendedHeartRateZone: null, ResolvedWarmupCooldown: null, ShortcutId: null, ShortcutName: null,
+                Targets: null or { Mode: CoreTargetMode.None, Work: null, Recovery: null } })
         && plan is [{ EndsOnCommand: true }];
 
     private static bool IsArchivedContinuous(CoreTemplate? template, TimedPhase[]? plan) =>
@@ -94,7 +98,7 @@ public static class GhostStoredSource
         if (source.Status != "finished") throw new InvalidDataException("Finish and save the Race first.");
         ExportRunV1.Validate(source);
         ExportRunV2.ValidatePoints(source.Id, source.Locations);
-        var clock = ReadFrozenClock(source.Checkpoint, source.Template, source.ObservedElapsedMilliseconds, source.StartedUtc, requireRace: true);
+        var clock = ReadFrozenClock(source.Checkpoint, source.OriginalPlan, source.Template, source.ObservedElapsedMilliseconds, source.StartedUtc, requireRace: true);
         var (start, from, to, sourceUtc) = clock;
         var zone = TimeZoneInfo.FindSystemTimeZoneById(start.TimeZoneId);
         if (zone.GetUtcOffset(sourceUtc) != TimeSpan.FromSeconds(start.UtcOffsetSeconds))
@@ -150,7 +154,7 @@ public static class GhostStoredSource
 
     // Validates persisted anchors only. Archive reads must never consult today's zone rules.
     internal static (RunStartContext Start, long From, long To, DateTimeOffset SourceUtc) ReadFrozenClock(
-        JsonElement checkpoint, JsonElement? templateJson, long observedMilliseconds, string startedUtc, bool requireRace = false)
+        JsonElement checkpoint, JsonElement originalPlan, JsonElement? templateJson, long observedMilliseconds, string startedUtc, bool requireRace = false)
     {
         if (!checkpoint.TryGetProperty("SchemaVersion", out var version) || version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var schema) || schema != 1
             || checkpoint.GetProperty("Snapshot").GetProperty("Phase").GetString() != "Finished")
@@ -158,8 +162,16 @@ public static class GhostStoredSource
         var template = templateJson?.ValueKind == JsonValueKind.Null ? null : templateJson?.Deserialize<CoreTemplate>();
         var plan = checkpoint.GetProperty("Plan").Deserialize<TimedPhase[]>()
             ?? throw new InvalidDataException("The saved phase plan is unavailable.");
-        if (!IsRaceSource(template, plan) && (requireRace || !IsArchivedContinuous(template, plan)))
-            throw new InvalidDataException("Only a recorded C2.3 Race can supply a new Ghost route.");
+        if (IsRaceSource(template, plan))
+        {
+            if (template?.ProtocolId == CoreTemplate.RaceProtocol
+                && originalPlan.Deserialize<TimedPhase[]>() is not [{ EndsOnCommand: true }])
+                throw new InvalidDataException("The saved Race plans disagree.");
+        }
+        else if (requireRace || !IsArchivedContinuous(template, plan))
+        {
+            throw new InvalidDataException("Only a recorded Race can supply a new Ghost route.");
+        }
         var completed = checkpoint.GetProperty("Completed").Deserialize<CompletedPhase[]>();
         if (completed is null || completed.Length != plan!.Length || completed.Where((phase, index) => phase is null
             || phase.Plan != plan[index] || phase.ActiveTime < TimeSpan.Zero
