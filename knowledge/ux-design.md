@@ -160,7 +160,7 @@ Acceptance for [#149](https://github.com/simlindahl/loop-cx/issues/149): in Andr
 
 Use the [approved study](../design/decision.md#c2-chooser-revision-11-approval) for one C2 Training card, defaulting to Easy, and one Change action for its variants under Workout options. Apply changes the card and its eligible actions, and Start runs that variant. Cancel and Android Back keep the prior selection and return focus to Change. Keep one compact row per workout group. Place detailed settings and shortcut management in More options, with History and Ghost Run still reachable. Easy settings and Race behavior remain separate as specified in the [workout contract](running-workouts.md#steady-protocols-and-manual-race-finish).
 
-Acceptance for [#150](https://github.com/simlindahl/loop-cx/issues/150): at standard and 200% Android text, select Race and apply, confirm that only one C2 card remains and Start previews the open-ended mode, then choose Easy and cancel. Check that Race remains selected and focus returns to Change. Choose and apply Easy, then confirm Start uses its own timed duration and that its settings were retained.
+Acceptance for [#150](https://github.com/simlindahl/loop-cx/issues/150): at standard and 200% Android text, select Race and apply, confirm that only one C2 card remains and Start begins a C2.2 session with a running elapsed clock and manual Finish. Return to Training, open the chooser, then choose Easy and cancel. Check that Race remains selected and focus returns to Change. Choose and apply Easy, then confirm Start uses its own timed duration and that its settings were retained.
 
 ## Launch wordmark revision 17
 
