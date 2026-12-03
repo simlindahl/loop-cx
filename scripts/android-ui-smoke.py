@@ -457,14 +457,16 @@ try:
     button(reachable_button("early-reopen", "End workout"), "End workout", tap=True)
     button(reachable_button("early-save", "Save"), "Save", tap=True)
     capture("early-save-failed", "Couldn’t save recorded part")
-    frozen = wait_snapshot(lambda s: s["Id"] == early_owner["Id"] and s.get("EndedEarly")
-        and s.get("Storage", {}).get("State") == "save_failed")
+    frozen = wait_snapshot(lambda s: s["Id"] == early_owner["Id"] and s["Phase"] == "Finished")
     adb("shell", "am", "start", "-n", PACKAGE + "/.MainActivity", "--es", "loop-command", "core-end-failure-off")
     button(reachable_button("early-retry", "Retry saving"), "Retry saving", tap=True)
-    capture("early-save-confirmed", "Ended early")
-    saved_early = wait_snapshot(lambda s: s["Id"] == early_owner["Id"] and s.get("EndedEarly")
-        and s.get("Storage", {}).get("State") == "saved")
+    capture("early-save-confirmed", "Ended early",
+            require=lambda root: any(node.get("package") == PACKAGE
+                and "Saved on this device" in (node.get("text", "") + node.get("content-desc", ""))
+                for node in root.iter("node")))
+    saved_early = wait_snapshot(lambda s: s["Id"] == early_owner["Id"] and s["Phase"] == "Finished")
     assert saved_early["ActiveSeconds"] == frozen["ActiveSeconds"]
+    assert saved_early["Statistics"]["ObservedElapsed"] == frozen["Statistics"]["ObservedElapsed"]
     adb("shell", "am", "force-stop", PACKAGE)
     with tempfile.TemporaryDirectory() as temporary:
         db_path = Path(temporary) / "synthetic.db"
@@ -477,6 +479,7 @@ try:
             assert early_status == "ended_early"
             early_checkpoint = json.loads(early_facts)
             assert early_checkpoint["Snapshot"]["EndedEarly"] and early_checkpoint["Completed"] == []
+            assert early_checkpoint["TotalActiveTime"] == frozen["Statistics"]["Total"]["ActiveTime"]
             assert db.execute("SELECT COUNT(*) FROM export_queue WHERE run_id=?", (early_owner["Id"],)).fetchone()[0] == 0
             assert db.execute("SELECT COUNT(*) FROM run_events WHERE run_id=? AND command='save-core-early'",
                               (early_owner["Id"],)).fetchone()[0] == 1
