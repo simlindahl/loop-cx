@@ -73,7 +73,16 @@ public static class StoredRouteProjection
         if (phases.Any(kind => kind is null or < 0 or > 3)) return false;
         var completed = Field(checkpoint, "Completed");
         if (completed.ValueKind != JsonValueKind.Array || completed.GetArrayLength() > phases.Length) return false;
-        for (var index = 0; index < completed.GetArrayLength(); index++)
+        var current = completed.GetArrayLength();
+        var endedEarly = StoredMeasurementProjection.IsEarlyEnd(checkpoint);
+        if (endedEarly && (current >= phases.Length
+            || !Duration(Field(checkpoint, "PhaseActiveTime"), out var partial) || partial < TimeSpan.Zero
+            || !Duration(Field(plan[current], "Duration"), out var target) || partial >= target))
+        {
+            return false;
+        }
+
+        for (var index = 0; index < current; index++)
         {
             var plannedDuration = Field(plan[index], "Duration");
             var manual = phases.Length == 1 && phases[index] == (int)RunPhase.Work && plannedDuration.ValueKind == JsonValueKind.Null
@@ -91,23 +100,27 @@ public static class StoredRouteProjection
             var effective = Integer(Field(fact, "EffectiveElapsedMilliseconds"));
             var receipt = Integer(Field(fact, "ObservedElapsedMilliseconds"));
             var flag = Field(fact, "Synthetic");
-            if (index != ends.Count || index >= completed.GetArrayLength() || index >= phases.Length || effective is null || receipt is null
+            var earlyTerminal = endedEarly && index == current;
+            if (index != ends.Count || !earlyTerminal && index >= current || index >= phases.Length || effective is null || receipt is null
                 || effective < previousEffective || receipt < previousReceipt || receipt < effective || effective > observed
                 || Integer(Field(fact, "PreviousPhase")) != phases[index.Value]
                 || flag.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return false;
-            var last = index == phases.Length - 1;
+            var last = earlyTerminal || index == phases.Length - 1;
             if (last ? Field(fact, "NextPhaseIndex").ValueKind != JsonValueKind.Null || Field(fact, "NextPhase").ValueKind != JsonValueKind.Null
                 : Integer(Field(fact, "NextPhaseIndex")) != index + 1 || Integer(Field(fact, "NextPhase")) != phases[index.Value + 1]) return false;
             if (!ends.TryAdd((int)index.Value, effective.Value)) return false;
             previousEffective = effective.Value;
             previousReceipt = receipt.Value;
         }
-        // Only the committed current phase can have an open end, bounded by observation, never guessed stop.
-        var current = completed.ValueKind == JsonValueKind.Array ? completed.GetArrayLength() : -1;
+        if (endedEarly && ends.Count != current + 1) return false;
+
+        // Only the committed current phase can have an open end, bounded by observation.
         var phaseName = Field(checkpoint, "Snapshot", "Phase");
-        if (phaseName.ValueKind != JsonValueKind.String || phaseName.GetString() != (current == phases.Length ? "Finished" : ((RunPhase)phases[current]!.Value).ToString())) return false;
+        var expectedPhase = endedEarly || current == phases.Length ? "Finished" : ((RunPhase)phases[current]!.Value).ToString();
+        if (phaseName.ValueKind != JsonValueKind.String || phaseName.GetString() != expectedPhase) return false;
         for (var index = 0; index < phases.Length; index++)
         {
+            if (endedEarly && index > current) break;
             if (phases[index] != (int)RunPhase.Work && phases[index] != (int)RunPhase.Recovery) continue;
             var from = index == 0 ? 0 : ends.GetValueOrDefault(index - 1, -1);
             var to = ends.GetValueOrDefault(index, -1);

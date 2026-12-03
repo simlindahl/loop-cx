@@ -48,6 +48,8 @@ public static class StoredMeasurementProjection
         };
     }
 
+    internal static bool IsEarlyEnd(JsonElement checkpoint) => Field(checkpoint, "Snapshot", "EndedEarly").ValueKind == JsonValueKind.True;
+
     private static SplitPolicy? ReadPolicy(JsonElement value)
     {
         var basis = Field(value, "Basis");
@@ -92,8 +94,9 @@ public static class StoredMeasurementProjection
         var current = Field(statistics, "CurrentSplit");
         var currentActive = interrupted ? Duration(Field(current, "ActiveTime")) : null;
         var includeCurrent = currentActive > TimeSpan.Zero;
+        var terminalPartial = policy == SplitPolicy.Intervals && HasTerminalIntervalPrefix(checkpoint);
         var intervalPhases = policy == SplitPolicy.Intervals
-            ? IntervalPhases(checkpoint, distances.GetArrayLength(), includeCurrent) : null;
+            ? IntervalPhases(checkpoint, distances.GetArrayLength() - (terminalPartial ? 1 : 0), includeCurrent || terminalPartial) : null;
         if (policy == SplitPolicy.Intervals && intervalPhases is null) return null;
 
         for (var index = 0; index < distances.GetArrayLength(); index++)
@@ -142,6 +145,18 @@ public static class StoredMeasurementProjection
         }
 
         return [.. result];
+    }
+
+    private static bool HasTerminalIntervalPrefix(JsonElement checkpoint)
+    {
+        if (!IsEarlyEnd(checkpoint) || Duration(Field(checkpoint, "PhaseActiveTime")) is not { Ticks: > 0 }) return false;
+
+        var completed = Field(checkpoint, "Completed");
+        var plan = Field(checkpoint, "Plan");
+        if (completed.ValueKind != JsonValueKind.Array || plan.ValueKind != JsonValueKind.Array
+            || completed.GetArrayLength() >= plan.GetArrayLength()) return false;
+
+        return Integer(Field(plan[completed.GetArrayLength()], "Kind")) is (int)RunPhase.Work or (int)RunPhase.Recovery;
     }
 
     private sealed record IntervalPhase(RunPhase Kind, TimeSpan Active, int Repetition, bool Partial);
@@ -228,15 +243,20 @@ public static class StoredMeasurementProjection
         var boundaries = Field(checkpoint, "PhaseBoundaries");
         if (plan.ValueKind != JsonValueKind.Array) return null;
 
+        var endedEarly = IsEarlyEnd(checkpoint);
+        var completedCount = completed.ValueKind == JsonValueKind.Array ? completed.GetArrayLength() : 0;
+        if (endedEarly && (completed.ValueKind != JsonValueKind.Array || completedCount >= plan.GetArrayLength())) return null;
+
         var result = new List<StoredPhase>();
-        for (var index = 0; index < plan.GetArrayLength(); index++)
+        var phaseCount = endedEarly ? completedCount + 1 : plan.GetArrayLength();
+        for (var index = 0; index < phaseCount; index++)
         {
             var phase = plan[index];
             var kind = Integer(Field(phase, "Kind"));
             if (kind is null || !Enum.IsDefined((RunPhase)kind)) return null;
 
             TimeSpan? active = null;
-            if (completed.ValueKind == JsonValueKind.Array && completed.GetArrayLength() == plan.GetArrayLength())
+            if (index < completedCount && (endedEarly || completedCount == plan.GetArrayLength()))
             {
                 var recorded = completed[index];
                 var applied = Field(recorded, "Plan");
@@ -247,8 +267,14 @@ public static class StoredMeasurementProjection
                 }
             }
 
+            if (endedEarly && index == completedCount)
+            {
+                var partial = Duration(Field(checkpoint, "PhaseActiveTime"));
+                if (partial <= Duration(Field(phase, "Duration"))) active = partial;
+            }
+
             var from = index == 0 ? 0L : Boundary(boundaries, plan, index - 1);
-            var to = Boundary(boundaries, plan, index);
+            var to = Boundary(boundaries, plan, index, endedEarly && index == completedCount);
             var elapsed = from is not null && to >= from ? TimeSpan.FromTicks((to.Value - from.Value) * TimeSpan.TicksPerMillisecond) : (TimeSpan?)null;
             if (active > elapsed) elapsed = null;
             result.Add(new(index + 1, (RunPhase)kind.Value, active, elapsed));
@@ -257,13 +283,13 @@ public static class StoredMeasurementProjection
         return [.. result];
     }
 
-    private static long? Boundary(JsonElement boundaries, JsonElement plan, int index)
+    private static long? Boundary(JsonElement boundaries, JsonElement plan, int index, bool earlyTerminal = false)
     {
         if (boundaries.ValueKind != JsonValueKind.Array) return null;
         var matches = boundaries.EnumerateArray().Where(fact => Integer(Field(fact, "PreviousPhaseIndex")) == index).ToArray();
         if (matches.Length != 1) return null;
         var fact = matches[0];
-        var last = index == plan.GetArrayLength() - 1;
+        var last = earlyTerminal || index == plan.GetArrayLength() - 1;
         if (Integer(Field(fact, "PreviousPhase")) != Integer(Field(plan[index], "Kind"))
             || (last ? Field(fact, "NextPhaseIndex").ValueKind != JsonValueKind.Null || Field(fact, "NextPhase").ValueKind != JsonValueKind.Null
                 : Integer(Field(fact, "NextPhaseIndex")) != index + 1 || Integer(Field(fact, "NextPhase")) != Integer(Field(plan[index + 1], "Kind"))))

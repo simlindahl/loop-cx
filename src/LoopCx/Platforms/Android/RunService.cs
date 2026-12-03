@@ -14,6 +14,9 @@ public sealed record RunSnapshot(Guid Id, string Phase, bool Paused, long Active
     int? TargetRpe = null, int? WorkRepetition = null, int? WorkRepetitions = null, HeartRateState? HeartRate = null, LivePaceState? LivePace = null,
     RunSaveStatus? Storage = null)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool EndedEarly { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore] public RunSaveStatus? DiscardFailure { get; init; }
     [System.Text.Json.Serialization.JsonIgnore] public string ActivityKind { get; init; } = "core";
     [System.Text.Json.Serialization.JsonIgnore] public GhostRaceSnapshot? Ghost { get; init; }
     [System.Text.Json.Serialization.JsonIgnore] public GhostRoute? GhostRoute { get; init; }
@@ -93,6 +96,8 @@ public sealed partial class RunService : Service, ILocationListener
     private readonly RunSaveBuffer saveBuffer = new();
     private long saveRevision;
     private bool terminalSaveCaptured;
+    private RunSaveStatus? discardFailure;
+    private bool discarded;
     private bool finishExportScheduled;
     private bool journalAvailable;
 
@@ -126,9 +131,37 @@ public sealed partial class RunService : Service, ILocationListener
             .PutExtra("run-id", runId.ToString()));
     }
 
+    public static void EndCore(Guid runId, bool discard) => SendCoreOwnerCommand(runId, discard ? "discard-core" : "save-core-early");
+
+    public static void RetryEarlySave(Guid runId) => SendCoreOwnerCommand(runId, "retry-core-early");
+
+    private static void SendCoreOwnerCommand(Guid runId, string command)
+    {
+        var context = global::Android.App.Application.Context;
+        context.StartService(new Intent(context, typeof(RunService)).SetAction(command).PutExtra("run-id", runId.ToString()));
+    }
+
     public override StartCommandResult OnStartCommand(Intent? intent, StartCommandFlags flags, int startId)
     {
         var command = intent?.Action;
+        if (discarded)
+        {
+            StopSelfResult(startId);
+            return StartCommandResult.NotSticky;
+        }
+
+        if (command is "save-core-early" or "discard-core" or "retry-core-early")
+        {
+            var eligible = command == "retry-core-early"
+                ? session?.EndedEarly == true && saveBuffer.Status is { State: "save_failed", CanRetry: true }
+                : session?.Current is { EndsOnCommand: false } && template.TemplateId is "C1" or "C2";
+            if (ghost is not null || !eligible || !Guid.TryParse(intent?.GetStringExtra("run-id"), out var requestedCore) || requestedCore != id)
+            {
+                if (session is null && ghost is null) StopSelfResult(startId);
+                return StartCommandResult.NotSticky;
+            }
+        }
+
         if (command == "start-ghost" && ghost is null && session is null)
         {
             try { PromoteGhostCheckingForeground(); }
@@ -285,7 +318,21 @@ public sealed partial class RunService : Service, ILocationListener
             handler.PostDelayed(tick, 1000);
             StartHeartRateSource();
         }
+#if DEBUG
+        if (command is "core-early-save-failure-on" or "core-discard-failure-on" or "core-end-failure-off"
+            && Build.Hardware == "ranchu" && Build.Product == "sdk_gphone64_x86_64")
+        {
+            journal.SetCoreEndFailureForProbe(id, command);
+            return StartCommandResult.NotSticky;
+        }
+#endif
         if (!session.IsFinished) AdvanceClock();
+        if (command == "discard-core" && !session.IsFinished)
+        {
+            DiscardCore(startId);
+            return StartCommandResult.NotSticky;
+        }
+
 #if DEBUG
         if (command is "storage-failure-on" or "storage-failure-off" && Build.Hardware == "ranchu" && Build.Product == "sdk_gphone64_x86_64")
             journal.SetSaveFailureForProbe(id, command == "storage-failure-on");
@@ -331,6 +378,7 @@ public sealed partial class RunService : Service, ILocationListener
             "resume" => session.Resume(),
             "extend" => session.Extend(),
             "skip" => session.SkipPreparation(),
+            "save-core-early" => session.TryEndEarly(),
             "finish-race" => template.ProtocolId == CoreTemplate.RaceProtocol
                 && Guid.TryParse(intent?.GetStringExtra("run-id"), out var raceOwner) && raceOwner == id
                 && session.FinishManualPhase(),
@@ -373,8 +421,32 @@ public sealed partial class RunService : Service, ILocationListener
             motion!.Boundary(TimeSpan.FromMilliseconds(lastTick));
             candidateDistance = null;
         }
-        Publish(effective ? command : null, explicitRetry: command == "retry-saving");
+        Publish(effective ? command : null, explicitRetry: command is "retry-saving" or "retry-core-early");
         return StartCommandResult.NotSticky;
+    }
+
+    private void DiscardCore(int startId)
+    {
+        try
+        {
+            journal.DiscardCoreRecording(id);
+        }
+        catch (IOException error)
+        {
+            discardFailure = new("discard_failed", error.Message, error is not RunSaveReadException);
+            Snapshot = CreateSnapshot() with { Storage = saveBuffer.Status };
+            Changed?.Invoke();
+            return;
+        }
+
+        discarded = true;
+        if (tick is not null) handler?.RemoveCallbacks(tick);
+        StopHeartRateSource();
+        audio?.Cancel();
+        session = null;
+        Snapshot = null;
+        StopSelfResult(startId);
+        Changed?.Invoke();
     }
 
     private void AdvanceClock()
@@ -427,10 +499,11 @@ public sealed partial class RunService : Service, ILocationListener
 
         // The complete prefix survives failed checkpoints; serializing it again never appends a duplicate.
         var nextIndex = session.PhaseIndex;
-        if (previous is not null && (phaseBoundaries.Count == 0 || phaseBoundaries[^1].PreviousPhaseIndex < nextIndex - 1))
+        var previousIndex = session.EndedEarly ? nextIndex : nextIndex - 1;
+        if (previous is not null && (phaseBoundaries.Count == 0 || phaseBoundaries[^1].PreviousPhaseIndex < previousIndex))
         {
             var effectiveElapsed = (long)at.TotalMilliseconds - startedMonotonic;
-            var boundary = new PhaseBoundaryFact(nextIndex - 1, next is null ? null : nextIndex, previous.Value, next,
+            var boundary = new PhaseBoundaryFact(previousIndex, next is null ? null : nextIndex, previous.Value, next,
                 effectiveElapsed, SystemClock.ElapsedRealtime() - startedMonotonic, DateTimeOffset.UtcNow,
                 started.AddMilliseconds(effectiveElapsed), synthetic);
             phaseBoundaries.Add(boundary);
@@ -478,7 +551,10 @@ public sealed partial class RunService : Service, ILocationListener
                 session.MainActiveTime
             });
             saveBuffer.Capture(new(id, revision, started, DateTimeOffset.UtcNow, lastTick - startedMonotonic,
-                session.IsFinished, initialPlan, templateMetadata, heartRateMetadata, checkpoint), command, heartRateObservation);
+                session.IsFinished, initialPlan, templateMetadata, heartRateMetadata, checkpoint)
+            {
+                EndedEarly = session.EndedEarly
+            }, command, heartRateObservation);
             terminalSaveCaptured = session.IsFinished;
         }
         saveBuffer.Save(journal.Commit, explicitRetry);
@@ -502,7 +578,7 @@ public sealed partial class RunService : Service, ILocationListener
 #endif
         if (savedFinish)
         {
-            if (!finishExportScheduled) { finishExportScheduled = true; HealthConnectScheduling.Resume(); }
+            if (!session.EndedEarly && !finishExportScheduled) { finishExportScheduled = true; HealthConnectScheduling.Resume(); }
             StopSelf();
         }
     }
@@ -590,7 +666,9 @@ public sealed partial class RunService : Service, ILocationListener
                 + (session.Current?.Kind == RunPhase.Work ? 1 : 0), session.Plan.Count(static phase => phase.Kind == RunPhase.Work),
             heartRate?.Snapshot(TimeSpan.FromTicks(SystemClock.ElapsedRealtimeNanos() / 100)), LivePaceSnapshot())
         {
-            PhaseProgress = session.PhaseProgress
+            PhaseProgress = session.PhaseProgress,
+            EndedEarly = session.EndedEarly,
+            DiscardFailure = discardFailure
         };
     }
 
@@ -899,7 +977,11 @@ public sealed partial class RunService : Service, ILocationListener
         if (OperatingSystem.IsAndroidVersionAtLeast(33)) nativeProbe?.Stop();
         if (journalAvailable)
         {
-            try { journal.SetSaveFailureForProbe(id, false); }
+            try
+            {
+                journal.SetSaveFailureForProbe(id, false);
+                journal.SetCoreEndFailureForProbe(id, "core-end-failure-off");
+            }
             catch (global::Android.Database.Sqlite.SQLiteException) { }
         }
 #endif

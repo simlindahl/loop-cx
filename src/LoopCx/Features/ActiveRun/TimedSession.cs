@@ -30,7 +30,8 @@ public sealed class TimedSession
     public IReadOnlyList<TimedPhase> Plan => phases.AsReadOnly();
     public IReadOnlyList<CompletedPhase> Completed => completed.AsReadOnly();
     public TimedPhase? Current => IsFinished ? null : phases[index];
-    public bool IsFinished => index == phases.Count;
+    public bool IsFinished => EndedEarly || index == phases.Count;
+    public bool EndedEarly { get; private set; }
     public int PhaseIndex => index;
     public PauseReason PauseReason { get; private set; }
     public bool IsPaused => PauseReason != PauseReason.None;
@@ -128,6 +129,15 @@ public sealed class TimedSession
             return false;
 
         FinishPhase();
+        return true;
+    }
+
+    public bool TryEndEarly()
+    {
+        if (Current is not { EndsOnCommand: false }) return false;
+
+        EndedEarly = true;
+        PauseReason = PauseReason.None;
         return true;
     }
 

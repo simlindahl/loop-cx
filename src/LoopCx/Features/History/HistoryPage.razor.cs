@@ -436,7 +436,8 @@ public partial class HistoryPage
     private void ShowShare()
     {
         if (busy || preparingShare || sharingRun is not null) return;
-        var selected = GhostShareEligible ? ghostResult!.Id : partial is { SavedLocally: not null } recovered ? recovered.Summary.Id : detail?.Summary.Id;
+        var selected = GhostShareEligible ? ghostResult!.Id : partial is { SavedLocally: not null } recovered ? recovered.Summary.Id
+            : detail is { Summary.EndedEarly: false } run ? run.Summary.Id : (Guid?)null;
         if (selected is null) return;
 
         motionVisit++;
@@ -585,6 +586,7 @@ public partial class HistoryPage
     private static string Number(double? value) => value?.ToString("0", CultureInfo.InvariantCulture) ?? "Unavailable";
     private static int? CompletedWork(StoredRunDetail run)
     {
+        if (run.Summary.EndedEarly) return run.Summary.CompletedWorkIntervals;
         if (run.Plan is not { } plan || run.Measurements.Phases is not { } phases) return null;
 
         return phases.Count(phase => phase.Kind == RunPhase.Work && phase.Number <= plan.Count

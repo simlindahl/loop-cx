@@ -8,7 +8,10 @@ public sealed record RunSaveLocation(long UtcMilliseconds, long MonotonicNanosec
 }
 public sealed record RunSaveEvent(string Command, DateTimeOffset ObservedUtc, long ElapsedMilliseconds, string Checkpoint);
 public sealed record RunSaveCheckpoint(Guid Id, long Revision, DateTimeOffset StartedUtc, DateTimeOffset ObservedUtc,
-    long ElapsedMilliseconds, bool Finished, string OriginalPlan, string TemplateMetadata, string? HeartRateMetadata, string Checkpoint);
+    long ElapsedMilliseconds, bool Finished, string OriginalPlan, string TemplateMetadata, string? HeartRateMetadata, string Checkpoint)
+{
+    public bool EndedEarly { get; init; }
+}
 public sealed record RunSaveBatch(RunSaveCheckpoint Latest, IReadOnlyList<RunSaveLocation> Locations,
     IReadOnlyList<HeartRateObservation> HeartRate, IReadOnlyList<RunSaveEvent> Events);
 
