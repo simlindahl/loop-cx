@@ -260,3 +260,9 @@ The approval covers scannable split cards in the existing time- and distance-bas
 Simon approved the [revision 17 study](mockups/launch-wordmark/index.html) for implementation in [#148](https://github.com/simlindahl/loop-cx/issues/148) on 2 December 2026. The reviewed standalone HTML shown in Codex has SHA-256 `6e1eee76c6d89398d7de0df4cf80caef3274fb7470906c24a8ca34b5d17b7e19`. The portable copy remaps the two contextual source links to repository decisions, SHA-256 `3a343fe1c481a472d41f62c1a577002ffbae5a4c5d07b8fe1a23ec1b33409e34`. The app uses real readiness instead of the study's simulated loading. The [owning UX specification](../knowledge/ux-design.md#launch-wordmark-revision-17) governs implementation and acceptance.
 
 Approval applies to the shared compact wordmark and the startup sequence. The C2 chooser and early-end actions in the study are contextual proposals under their own issues.
+
+## Launch timing revision 22 approval
+
+On 3 December 2026 Simon approved implementation of the displayed [revision 22 study](mockups/launch-timing/index.html) in [#153](https://github.com/simlindahl/loop-cx/issues/153). The shown standalone HTML SHA-256 is `15e3d52ae3e7c0313d0977b5f42a22aed0916c40e4c8a55040580548468f9eb4`. The portable copy remaps one contextual link to the prior approved repository study and has SHA-256 `f5b7df44129f28aaaf04ba85152f77dec2c73067097755fd08f6337be7f87eff`.
+
+Revision 22 supersedes the revision 17 opening timing for eligible cold launches with motion enabled. It gives the first app-owned visible lockup at least two seconds before the shared move, with a 1,750 ms trace. The drawing and landing share `cubic-bezier(.8, 0, .2, 1)`. Android prepares the view in parallel and uses actual readiness in place of the simulated fast and slow times. The [owning UX specification](../knowledge/ux-design.md#launch-timing-revision-22) defines accessibility and runtime verification.
