@@ -404,12 +404,86 @@ try:
     button(reachable_button("race-finish", "Finish"), "Finish", tap=True)
     capture("race-saved", "Saved on this device")
     reachable_text("race-stored-clock", "race time")
-    reachable_button("race-stored-done", "Done")
+    button(reachable_button("race-stored-done", "Done"), "Done", tap=True)
+
+    button(reachable_button("discard-start-easy", "Start Easy"), "Start Easy", tap=True)
+    discard_owner = wait_snapshot(lambda s: s["Id"] not in (run_id, c2["Id"], race["Id"]) and s["Phase"] == "Work")
+    button(reachable_button("discard-pause", "Pause"), "Pause", tap=True)
+    wait_snapshot(lambda s: s["Id"] == discard_owner["Id"] and s["Paused"])
+    button(reachable_button("discard-open", "End workout"), "End workout", tap=True)
+    button(reachable_button("discard-show-confirmation", "Discard"), "Discard", tap=True)
+    capture("discard-first-confirmation", "Discard workout?")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    capture("discard-back-to-choices", "Keep Running")
+    assert snapshot()["Id"] == discard_owner["Id"] and snapshot()["Paused"]
+    button(reachable_button("discard-reopen-confirmation", "Discard"), "Discard", tap=True)
+    adb("shell", "am", "start", "-n", PACKAGE + "/.MainActivity", "--es", "loop-command", "core-discard-failure-on")
+    button(reachable_button("discard-confirm", "Confirm Discard"), "Confirm Discard", tap=True)
+    capture("discard-failed-owner-retained", "The workout could not be discarded. Try again.")
+    assert snapshot()["Id"] == discard_owner["Id"] and snapshot()["Paused"]
+    adb("shell", "am", "start", "-n", PACKAGE + "/.MainActivity", "--es", "loop-command", "core-end-failure-off")
+    discard_process = adb("shell", "pidof", PACKAGE)
+    button(reachable_button("discard-retry", "Retry Discard"), "Retry Discard", tap=True)
+    capture("discard-committed-training", "Start Easy")
+    # The retired workout's native clock may still have a queued callback.
+    time.sleep(2.2)
+    assert adb("shell", "pidof", PACKAGE) == discard_process, "The same app process survives discarded workout ticks"
+    capture("discard-settled-training", "Start Easy")
+
+    button(reachable_button("early-start-easy", "Start Easy"), "Start Easy", tap=True)
+    early_owner = wait_snapshot(lambda s: s["Id"] not in (run_id, c2["Id"], race["Id"], discard_owner["Id"]) and s["Phase"] == "Work")
+    button(reachable_button("early-open", "End workout"), "End workout", tap=True)
+    button(reachable_button("early-keep-running", "Keep Running"), "Keep Running", tap=True)
+    wait_snapshot(lambda s: s["Id"] == early_owner["Id"] and not s["Paused"])
+
+    button(reachable_button("blocked-discard-open", "End workout"), "End workout", tap=True)
+    button(reachable_button("blocked-discard-options", "Discard"), "Discard", tap=True)
+    adb("shell", "am", "start", "-n", PACKAGE + "/.MainActivity", "--es", "loop-command", "core-discard-irrecoverable-on")
+    button(reachable_button("blocked-discard-confirm", "Confirm Discard"), "Confirm Discard", tap=True)
+    capture("blocked-discard-failed", "Nothing was discarded.")
+    button(reachable_button("blocked-discard-cancel", "Cancel"), "Cancel", tap=True)
+    button(reachable_button("blocked-discard-keep", "Keep Running"), "Keep Running", tap=True)
+    adb("shell", "am", "start", "-n", PACKAGE + "/.MainActivity", "--es", "loop-command", "core-end-failure-off")
+    button(reachable_button("blocked-discard-reopen", "End workout"), "End workout", tap=True)
+    button(reachable_button("blocked-discard-recheck", "Discard"), "Discard", tap=True)
+    blocked = capture("blocked-discard-cannot-retry", "Nothing was discarded.")
+    assert any(node.get("enabled") == "false" and "Retry Discard" in (node.get("text"), node.get("content-desc"))
+               for node in blocked.iter("node"))
+    assert snapshot()["Id"] == early_owner["Id"] and not snapshot()["Paused"]
+    button(reachable_button("blocked-discard-final-cancel", "Cancel"), "Cancel", tap=True)
+    button(reachable_button("blocked-discard-final-keep", "Keep Running"), "Keep Running", tap=True)
+
+    adb("shell", "am", "start", "-n", PACKAGE + "/.MainActivity", "--es", "loop-command", "core-early-save-failure-on")
+    button(reachable_button("early-reopen", "End workout"), "End workout", tap=True)
+    button(reachable_button("early-save", "Save"), "Save", tap=True)
+    capture("early-save-failed", "Couldn’t save recorded part")
+    frozen = wait_snapshot(lambda s: s["Id"] == early_owner["Id"] and s["Phase"] == "Finished")
+    adb("shell", "am", "start", "-n", PACKAGE + "/.MainActivity", "--es", "loop-command", "core-end-failure-off")
+    button(reachable_button("early-retry", "Retry saving"), "Retry saving", tap=True)
+    capture("early-save-confirmed", "Ended early",
+            require=lambda root: any(node.get("package") == PACKAGE
+                and "Saved on this device" in (node.get("text", "") + node.get("content-desc", ""))
+                for node in root.iter("node")))
+    saved_early = wait_snapshot(lambda s: s["Id"] == early_owner["Id"] and s["Phase"] == "Finished")
+    assert saved_early["ActiveSeconds"] == frozen["ActiveSeconds"]
+    assert saved_early["Statistics"]["ObservedElapsed"] == frozen["Statistics"]["ObservedElapsed"]
     adb("shell", "am", "force-stop", PACKAGE)
     with tempfile.TemporaryDirectory() as temporary:
         db_path = Path(temporary) / "synthetic.db"
         db_path.write_bytes(adb("exec-out", "run-as", PACKAGE, "cat", "databases/runs-debug.db", binary=True))
         with closing(sqlite3.connect(db_path)) as db, db:
+            for table, key in [("runs", "id"), ("locations", "run_id"), ("heart_rate", "run_id"),
+                               ("run_events", "run_id"), ("export_queue", "run_id")]:
+                assert db.execute(f"SELECT COUNT(*) FROM {table} WHERE {key}=?", (discard_owner["Id"],)).fetchone()[0] == 0
+            early_status, early_facts = db.execute("SELECT status, checkpoint FROM runs WHERE id=?", (early_owner["Id"],)).fetchone()
+            assert early_status == "ended_early"
+            early_checkpoint = json.loads(early_facts)
+            assert early_checkpoint["Snapshot"]["EndedEarly"] and early_checkpoint["Completed"] == []
+            assert early_checkpoint["TotalActiveTime"] == frozen["Statistics"]["Total"]["ActiveTime"]
+            assert db.execute("SELECT COUNT(*) FROM export_queue WHERE run_id=?", (early_owner["Id"],)).fetchone()[0] == 0
+            assert db.execute("SELECT COUNT(*) FROM run_events WHERE run_id=? AND command='save-core-early'",
+                              (early_owner["Id"],)).fetchone()[0] == 1
+            report["earlyEnd"] = "PASS: same-owner Back, atomic discard retry, irrecoverable discard stays unavailable, frozen early Save and preserved prior rows"
             status, plan_json, metadata_json = db.execute("SELECT status, initial_plan, template_metadata FROM runs WHERE id=?", (c2["Id"],)).fetchone()
             assert status == "finished"
             plan, metadata = json.loads(plan_json), json.loads(metadata_json)

@@ -198,6 +198,12 @@ Terminal capture occurs once. A failed final commit keeps the service and origin
 
 The journal explicitly supplies a non-destructive Android DatabaseErrorHandler. It throws the native corruption exception without delegating to the default file-deleting handler or returning into Android's automatic reopen attempt. The normal helper has no obsolete-schema deletion/reset policy. A dedicated DEBUG scratch probe uses the same helper and handler, closes a valid scratch database before replacing only its uniquely owned file with nonempty invalid bytes, and requires two failed opens with unchanged main/sidecar hashes and a nonretryable state. Native corruption preservation is NOT RUN until independent QA; ordinary journal files are never corrupted for this test.
 
+### Early end and discard persistence
+
+Service-owned early Save commits the terminal reason and exact recorded prefix together using the existing durability and Retry guarantees. A final save failure keeps the same frozen facts and is surfaced as a failure until a successful Retry. History only shows Ended early after confirmed local persistence. Early Save creates no automatic Health Connect outbox item even when the start enabled export.
+
+The confirmed Discard command is scoped to the current run identity. Apply durable discard before the app acknowledges success and returns to Training. Report failure without presenting a discarded result or exposing a partial deletion. A recoverable failure can retry the same owner-bound action. An irrecoverable failure follows the existing storage-error contract. No History result or export comes from a successfully discarded run, including after relaunch. Other recordings, pending exports and start preferences are unaffected.
+
 ### Finished-run History read boundary
 
 History lists committed finished runs newest first and opens a detached stored detail under the same stable ID. Queries/projections do not use current Core or HR Settings and never rewrite old rows. Main/total/final split statistics, resolved plan/targets, source revision and HR setup remain the frozen checkpoint facts; unknown legacy fields remain Unavailable. Main elapsed requires sufficient actual phase-instance boundary facts, including Work/Recovery and real pauses. Missing end/phase facts are not replaced with planned durations or last observation time. Exported requires a consistent acknowledged durable attempt, while disabled_synthetic remains explicitly not exported.

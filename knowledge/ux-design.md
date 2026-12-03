@@ -156,6 +156,14 @@ When an app destination or dismissible dialog owns Back, an Android edge gesture
 
 Acceptance for [#149](https://github.com/simlindahl/loop-cx/issues/149): in Android gesture navigation, open a saved run and its split details. Swipe inward from either edge to return one level to the same run and restore its opener. Repeat through nested Settings and a dismissible dialog. When a workout is active, Back from an in-app destination returns to the same workout without changing its state. Test the real root and native Back button as well.
 
+## Work and early-end revision 10
+
+The [approved study](../design/decision.md#work-and-early-end-revision-10-approval) refines the Core Work surface. The compact shared wordmark remains. Use lime for the phase and repetition heading. Keep live pace and heart rate, the pause/resume action, and the Total and Split table visible. Leave the top-left metric header visually blank with its accessible meaning retained. Add Avg HR in bpm with independent Whole and current Split availability, using the existing time-weighted aggregates. A missing aggregate is unavailable even when the other scope has a value. Hide the large app title, header Settings and bottom Training/History/Settings navigation on the active Work surface. Training opens Settings exclusively from a top-right gear with an accessible name and a 48 dp target. History remains reachable from Training.
+
+In the live view for a timed Core session, End workout opens a dismissible dialog with Keep Running as the focused primary action, Save and Discard. Keep Running, cancellation and Android Back preserve the same run and active or paused state. Discard opens a separate confirmation focused on Cancel. Cancelling returns to the first dialog and restores its opener. Confirmed discard returns to Training after the owning operation succeeds. Save opens the recorded result only after local persistence succeeds. The [workout rules](running-workouts.md#early-end-of-a-core-workout) and [storage contract](integrations-data.md#early-end-and-discard-persistence) own the outcomes and failure behavior.
+
+Acceptance for [#147](https://github.com/simlindahl/loop-cx/issues/147): at standard and 200% Android text, inspect Work and Training and exercise all three choices from active and paused Work. Verify focus restoration and unchanged run on Back. Verify that only explicit, confirmed discard removes the current run, and that Save opens Ended early only after local persistence. Exercise a recoverable failure for each terminal action and check that Retry completes the same operation without false success. Race Finish and Ghost retain their existing paths.
+
 ## Launch wordmark revision 17
 
 The [revision 22 timing](#launch-timing-revision-22) supersedes the opening timing below.

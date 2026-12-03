@@ -20,6 +20,10 @@ public partial class StartRunPage
     private bool showGhostCatalogue;
     private bool pageVisible = true, visibilityBound, disposed;
     private Guid ghostCatalogueKey, ghostEndOwner;
+    private Guid coreEndOwner;
+    private bool endingCorePending;
+    private RunSaveStatus? discardFailure;
+    private RunSaveStatus? previousDiscardFailure;
     private Guid? ghostManualFocusOwner;
     private LoopCx.Features.GhostRun.RouteKey? ghostInitialRoute;
     private LoopCx.Features.GhostRun.Ui.GhostRoutesPage? ghostCatalogue;
@@ -132,9 +136,13 @@ public partial class StartRunPage
     private CoreProtocol DraftProtocol => CoreProtocols.Find(draftRequest.ProtocolId);
     private int CountValue => int.TryParse(draftCount, out var count) ? count : -1;
     private bool ValidCount => CountValue >= DraftProtocol.MinimumCount && CountValue <= DraftProtocol.MaximumCount;
+    private bool EndingCore => dialogMode is "end-core" or "discard-core";
+
     private string DialogTitle => dialogMode switch
     {
         "end-ghost" => "End this attempt?",
+        "end-core" => "End workout?",
+        "discard-core" => "Discard workout?",
         "audio" => "Audio coaching",
         "variant" => "Choose C1",
         "target" => $"Personalise · {draftRequest.ProtocolId}",
@@ -195,6 +203,25 @@ public partial class StartRunPage
             await CloseDialog();
             focusPending = "phase-heading";
         }
+        if (EndingCore)
+        {
+            var owner = RunService.Snapshot;
+            if (owner?.Id != coreEndOwner || owner.Phase == "Finished")
+            {
+                endingCorePending = false;
+                await CloseDialog();
+                focusPending = owner is null ? "start-heading" : owner.Storage?.State == "saved" ? null : "phase-heading";
+            }
+            else if (dialogMode == "discard-core" && endingCorePending
+                && owner.DiscardFailure is { } failure && !ReferenceEquals(failure, previousDiscardFailure))
+            {
+                endingCorePending = false;
+                discardFailure = failure;
+                dialogError = failure.Error;
+                focusPending = "core-cancel-discard";
+            }
+        }
+
         motionPending = true;
         StateHasChanged();
     });
@@ -341,6 +368,59 @@ public partial class StartRunPage
         CoreDialogNavigation.Close = null;
         focusPending = RunService.Snapshot is null ? "ghost-open" : "phase-heading";
     }
+    private static bool IsTimedCore(RunSnapshot state) => state is { Ghost: null, Phase: not "Finished", TemplateId: "C1" or "C2" }
+        && state.FrozenTemplate?.ProtocolId != CoreTemplate.RaceProtocol;
+
+    private static void RetryCoreSaving(RunSnapshot saved)
+    {
+        if (saved.EndedEarly) RunService.RetryEarlySave(saved.Id);
+        else RunService.Command("retry-saving");
+    }
+
+    private void OpenCoreEnd(Guid expected)
+    {
+        if (RunService.Snapshot is not { } owner || owner.Id != expected || !IsTimedCore(owner)) return;
+
+        coreEndOwner = owner.Id;
+        discardFailure = owner.DiscardFailure;
+        Open("end-core", "core-end-workout");
+    }
+
+    private void ShowCoreDiscard()
+    {
+        if (dialogMode != "end-core" || endingCorePending) return;
+
+        dialogMode = "discard-core";
+        dialogError = discardFailure?.Error;
+        focusPending = "core-cancel-discard";
+    }
+
+    private void CancelCoreDiscard()
+    {
+        if (dialogMode != "discard-core" || endingCorePending) return;
+
+        dialogMode = "end-core";
+        dialogError = null;
+        focusPending = "core-show-discard";
+    }
+
+    private void ConfirmCoreEnd(bool discard)
+    {
+        if (endingCorePending || dialogMode != (discard ? "discard-core" : "end-core")
+            || RunService.Snapshot is not { } owner || owner.Id != coreEndOwner || !IsTimedCore(owner)
+            || (discard && owner.DiscardFailure?.CanRetry == false)) return;
+
+        endingCorePending = true;
+        previousDiscardFailure = owner.DiscardFailure;
+        dialogError = null;
+        try { RunService.EndCore(coreEndOwner, discard); }
+        catch (Java.Lang.RuntimeException)
+        {
+            endingCorePending = false;
+            dialogError = discard ? "The workout could not be discarded. Try again." : "The workout could not be saved. Try again.";
+        }
+    }
+
     private void OpenGhostEnd(Guid expected)
     {
         if (RunService.Snapshot is not { Ghost: not null, Phase: not "Finished" } owner || owner.Id != expected) return;
@@ -402,7 +482,7 @@ public partial class StartRunPage
         dialogError = null;
         opener = trigger;
         openPending = true;
-        CoreDialogNavigation.Close = () => _ = InvokeAsync(CloseDialog);
+        CoreDialogNavigation.Close = () => _ = InvokeAsync(DismissDialog);
     }
 
     private void OpenVariant()
@@ -478,7 +558,12 @@ public partial class StartRunPage
         showSettings = false;
         settingsPage = null;
         CoreDialogNavigation.Close = null;
-        focusPending = RunService.Snapshot is null ? "nav-settings" : "active-settings";
+        focusPending = RunService.Snapshot switch
+        {
+            null => "nav-settings",
+            { Phase: "Work" } current when IsTimedCore(current) => "phase-heading",
+            _ => "active-settings"
+        };
     }
 
     private void ReloadPreferences()
@@ -790,8 +875,22 @@ public partial class StartRunPage
         }
     }
     [JSInvokable]
-    public async Task CloseDialog()
+    public async Task DismissDialog()
     {
+        if (dialogMode == "discard-core")
+        {
+            CancelCoreDiscard();
+            await InvokeAsync(StateHasChanged);
+            return;
+        }
+
+        await CloseDialog();
+    }
+
+    private async Task CloseDialog()
+    {
+        if (EndingCore && endingCorePending) return;
+
         CoreDialogNavigation.Close = managing ? () => _ = InvokeAsync(CloseManage)
             : showGhostCatalogue ? () => _ = InvokeAsync(() => ghostCatalogue?.GoBack() ?? Task.CompletedTask)
             : showHistory ? () => _ = InvokeAsync(() => historyPage?.GoBack() ?? Task.CompletedTask)

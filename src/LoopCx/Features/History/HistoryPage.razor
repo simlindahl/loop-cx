@@ -351,6 +351,7 @@
         var interval = run.Plan?.Count(phase => phase.Kind == RunPhase.Work) > 1;
         var race = run.Plan is [{ EndsOnCommand: true }];
 
+        @if (run.Summary.EndedEarly) { <p>Ended early</p> }
         @if (run.Summary.Synthetic) { <p>Synthetic test recording · not a physical workout.</p> }
         <CoreResultHeadline Total="run.Summary.Total" Main="run.Main" TotalActive="run.Summary.TotalActive" MainActive="run.MainActive"
             IsIntervals="interval" CompletedWork="@CompletedWork(run)" IsRace="race" RaceTime="run.MainElapsed" />
@@ -430,7 +431,10 @@
                 }
                 @if (run.Summary.ExportLabel == "Exported")
                 { <p>Written to Health Connect. This does not confirm WHOOP import.</p> }
-                <button id="history-share" type="button" @onclick="ShowShare">Share workout data</button>
+                @if (!run.Summary.EndedEarly)
+                {
+                    <button id="history-share" type="button" @onclick="ShowShare">Share workout data</button>
+                }
             </div>
         </details>
     }
@@ -450,7 +454,7 @@
             {
             var distance = Distance(item.Total);
             <button id="@($"history-{item.Id}")" class="history-row" type="button" @onclick="() => Open(item.Id)">
-                <span class="history-label">@item.Name<small>@Started(item) · @Time(item.TotalActive) total active · @item.ExportLabel</small></span>
+                <span class="history-label">@item.Name<small>@Started(item) · @Time(item.TotalActive) total active · @(item.EndedEarly ? "Ended early · " : null)@item.ExportLabel</small></span>
                 <span class="history-value">@(distance == "Unavailable" ? distance : distance + " km")</span>
                 <span class="history-chevron" aria-hidden="true">›</span>
             </button>

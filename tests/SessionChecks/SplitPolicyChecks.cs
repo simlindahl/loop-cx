@@ -14,6 +14,7 @@ internal static class SplitPolicyChecks
         DistanceSplitsUseTheFrozenInterval();
         CrossingTimeSplitRetainsAcceptedDistanceOnBothSides();
         IntervalSplitsFollowActualWorkAndRecovery();
+        EarlyEndKeepsOnlyTheRecordedPrefix();
         ResumedDistanceUsesCorrectedTimeAfterStandstill();
         FrozenTimeSplitsSurviveHistoryAndNormalSharing(arguments);
         Console.WriteLine("PASS: frozen Core split policy, GPS-free and measured boundaries, retrospective correction, History and normal JSON v2.");
@@ -140,6 +141,70 @@ internal static class SplitPolicyChecks
         var completed = distance.SnapshotAt(session.MainActiveTime);
         Require(completed.Splits.Select(split => split.ActiveTime).SequenceEqual(new[] { Seconds(180), Seconds(120), Seconds(180) }),
             "All finished phases must be retained, including zero-distance phases.");
+    }
+
+    private static void EarlyEndKeepsOnlyTheRecordedPrefix()
+    {
+        // Arrange
+        var distance = new RunDistance(DistancePolicy.Pilot, TimeSpan.Zero, RunPhase.Work, SplitPolicy.Intervals);
+        var statistics = new RunStatistics();
+        var session = TimedSession.Intervals(3, Seconds(180), Seconds(120), 7, 3, TimeSpan.Zero, TimeSpan.Zero);
+        const long anchor = 100000;
+        var started = new DateTimeOffset(2026, 11, 15, 10, 0, 0, TimeSpan.Zero);
+        var id = Guid.Parse("848c808e-1e4c-42d9-9031-45b4ca749f0f");
+        var facts = new[]
+        {
+            new PhaseBoundaryFact(0, 1, RunPhase.Work, RunPhase.Recovery, 180000, 180000,
+                started.AddSeconds(180), started.AddSeconds(180), false),
+            new PhaseBoundaryFact(1, 2, RunPhase.Recovery, RunPhase.Work, 300000, 300000,
+                started.AddSeconds(300), started.AddSeconds(300), false),
+            new PhaseBoundaryFact(2, null, RunPhase.Work, null, 378000, 378000,
+                started.AddSeconds(378), started.AddSeconds(378), false)
+        };
+        var route = new[]
+        {
+            new ExportLocation(1, 1, (anchor + 377000) * 1000000, 1, 2, 4),
+            new ExportLocation(2, 2, (anchor + 379000) * 1000000, 1, 2, 4)
+        };
+
+        // Act
+        session.Advance(Seconds(180));
+        statistics.Advance(TimeSpan.Zero, Seconds(180), RunPhase.Work, paused: false);
+        distance.Boundary(RunPhase.Recovery, Seconds(180), session.MainActiveTime);
+        session.Advance(Seconds(120));
+        statistics.Advance(Seconds(180), Seconds(300), RunPhase.Recovery, paused: false);
+        distance.Boundary(RunPhase.Work, Seconds(300), session.MainActiveTime);
+        session.Advance(Seconds(78));
+        statistics.Advance(Seconds(300), Seconds(378), RunPhase.Work, paused: false);
+        var ended = session.TryEndEarly();
+        distance.Boundary(null, Seconds(378), session.MainActiveTime);
+        var measured = distance.SnapshotAt(session.MainActiveTime);
+        statistics.FinalizeMain(measured);
+        var checkpoint = JsonSerializer.SerializeToElement(new
+        {
+            SchemaVersion = 1,
+            StartContext = new RunStartContext("UTC", 0, anchor),
+            PhaseBoundaries = facts,
+            session.Plan, session.Completed, session.PhaseActiveTime, session.TotalActiveTime, session.MainActiveTime,
+            Snapshot = new { Phase = "Finished", session.EndedEarly, Distance = measured,
+                Statistics = statistics.Snapshot(Seconds(378), measured, mainRunning: false) }
+        });
+        var stored = new ExportJournalSnapshot(id, started.ToString("O"), started.AddSeconds(378).ToString("O"),
+            400000, "ended_early", checkpoint.GetProperty("Plan"),
+            JsonSerializer.SerializeToElement(CoreTemplate.C1), null, checkpoint, null, [], route, []);
+        var result = StoredRunProjection.Detail(stored, null);
+        var routeView = StoredRouteProjection.Read(id, checkpoint, 400000, route);
+
+        // Assert
+        Require(ended && result.Summary.EndedEarly && result.Summary.CompletedWorkIntervals == 1
+            && result.TotalElapsed == Seconds(378) && result.MainElapsed == Seconds(378),
+            "An ended-early result keeps one completed effort and the effective terminal boundary.");
+        Require(result.Measurements.Splits is { Count: 3 } splits && splits[2] is { FinalPartial: true, Phase: RunPhase.Work }
+            && splits[2].Active == Seconds(78) && result.Measurements.Phases is { Count: 3 } phases
+            && phases[2].Active == Seconds(78) && phases[2].Elapsed == Seconds(78),
+            "The recorded split and phases preserve the same partial effort without planned future duration.");
+        Require(routeView.Main.Supported && routeView.Main.Points.Select(point => point.SnapshotOrder).SequenceEqual([1L]),
+            "Only points before the recorded early Main cutoff belong to the supported Main route.");
     }
 
     private static void ResumedDistanceUsesCorrectedTimeAfterStandstill()

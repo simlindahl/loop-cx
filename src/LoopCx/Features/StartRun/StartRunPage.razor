@@ -2,8 +2,11 @@
 @implements IAsyncDisposable
 @inject Microsoft.JSInterop.IJSRuntime JS
 @{
-    var showingFinish = !showSettings && !showHistory && !showGhostCatalogue
-        && RunService.Snapshot is { Phase: "Finished" };
+    var showingLiveRoot = !showSettings && !showHistory && !showGhostCatalogue;
+    var snapshot = RunService.Snapshot;
+    var showingFinish = showingLiveRoot && snapshot is { Phase: "Finished" };
+    var focusedWork = showingLiveRoot && snapshot is { Phase: "Work" } && IsTimedCore(snapshot);
+    var trainingSettings = showingLiveRoot && snapshot is null && !managing;
 }
 <main data-motion-surface="@MotionSurface">
     <header class="app-header">
@@ -11,7 +14,18 @@
             <img class="app-wordmark-icon" src="loop-mark.svg" alt="" width="36" height="36">
             <span class="app-wordmark-text" aria-hidden="true"><span class="app-wordmark-name">LOOP</span><small>Cx</small></span>
         </div>
-        @if (!showSettings && RunService.Snapshot is { Phase: not "Finished" }) { <button id="active-settings" type="button" @onclick="OpenSettingsDestination">Settings</button> }
+        @if (trainingSettings)
+        {
+            <button id="nav-settings" class="settings-gear" type="button" aria-label="Settings" @onclick="OpenSettingsDestination">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                    <path d="M19.43 12.98c.04-.32.07-.64.07-.98s-.03-.66-.08-.98l2.11-1.65a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.61-.22l-2.49 1c-.52-.4-1.07-.73-1.68-.98l-.38-2.65A.49.49 0 0 0 14 2h-4a.49.49 0 0 0-.49.42L9.13 5.07c-.61.25-1.17.59-1.68.98l-2.49-1a.5.5 0 0 0-.61.22l-2 3.46a.5.5 0 0 0 .12.64l2.11 1.65c-.05.32-.09.65-.09.98s.03.66.08.98l-2.11 1.65a.5.5 0 0 0-.12.64l2 3.46c.12.22.39.31.61.22l2.49-1c.52.4 1.07.73 1.68.98l.38 2.65c.04.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.58 1.68-.98l2.49 1c.23.08.49 0 .61-.22l2-3.46a.5.5 0 0 0-.12-.64zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" />
+                </svg>
+            </button>
+        }
+        else if (!showSettings && !focusedWork && snapshot is { Phase: not "Finished" })
+        {
+            <button id="active-settings" type="button" @onclick="OpenSettingsDestination">Settings</button>
+        }
     </header>
     @if (showSettings)
     {
@@ -39,18 +53,21 @@
     {
         <section aria-labelledby="phase-heading">
             <p class="eyebrow">@(finished.FrozenTemplate?.ShortcutName ?? finished.FrozenTemplate?.ProtocolId ?? finished.TemplateId)</p>
-            <h2 id="phase-heading" tabindex="-1" data-motion-state="@MotionKey">@(finished.Storage?.Error is not null ? "Couldn’t save run" : "Run complete")</h2>
+            <h2 id="phase-heading" tabindex="-1" data-motion-state="@MotionKey">
+                @if (finished.EndedEarly) { @(finished.Storage?.Error is not null ? "Couldn’t save recorded part" : "Ending workout") }
+                else { @(finished.Storage?.Error is not null ? "Couldn’t save run" : "Run complete") }
+            </h2>
             @if (finished.Storage is { Error: not null } failure)
             {
                 <p role="alert">@(failure.CanRetry ? "Keep LOOP Cx open and retry to save this run." : "Local storage could not be read. Saving cannot be retried in this run.")</p>
                 @if (failure.CanRetry)
                 {
-                    <button type="button" class="primary" @onclick='() => RunService.Command("retry-saving")'>Retry saving</button>
+                    <button type="button" class="primary" @onclick="() => RetryCoreSaving(finished)">Retry saving</button>
                 }
             }
             else
             {
-                <p role="status">Saving run…</p>
+                <p role="status">@(finished.EndedEarly ? "Saving recorded part…" : "Saving run…")</p>
             }
         </section>
     }
@@ -118,7 +135,7 @@
                 @(state.FrozenTemplate?.ProtocolId ?? state.TemplateId)
                 @if (workoutName is not null) { <span> · @workoutName</span> }
             </p>
-            <h2 id="phase-heading" tabindex="-1" data-motion-state="@MotionKey">
+            <h2 id="phase-heading" class="@(focusedWork ? "work-heading" : null)" tabindex="-1" data-motion-state="@MotionKey">
                 @(state.Paused ? (IsAutomatic(state) ? "Autopaused" : "Manually paused") : phaseName)
                 @if (!state.Paused && interval && (state.Phase is "Work" or "Recovery"))
                 {
@@ -189,7 +206,7 @@
                 <table class="live-comparison" aria-label="Whole run and split statistics">
                     <thead>
                         <tr>
-                            <th scope="col">Metric</th>
+                            <th scope="col" aria-label="@(focusedWork ? "Metric" : null)">@(!focusedWork ? "Metric" : null)</th>
                             <th scope="col">Total <small>Whole run</small></th>
                             <th scope="col">Split <small>@(finalMain ? "Final" : "Current")</small></th>
                         </tr>
@@ -198,8 +215,16 @@
                         <tr><th scope="row">Active time</th><td>@StatisticTime(visibleStatistics.Total)</td><td>@StatisticTime(currentSplit)</td></tr>
                         <tr><th scope="row">Distance <small>km</small></th><td>@StatisticDistance(visibleStatistics.Total)</td><td>@StatisticDistance(currentSplit)</td></tr>
                         <tr><th scope="row">Avg pace <small>min/km</small></th><td>@CompactPace(visibleStatistics.Total)</td><td>@CompactPace(currentSplit)</td></tr>
+                        @if (focusedWork)
+                        {
+                            <tr><th scope="row">Avg HR <small>bpm</small></th><td>@HeartRate(visibleStatistics.Total.AverageHeartRate)</td><td>@HeartRate(currentSplit?.AverageHeartRate)</td></tr>
+                        }
                     </tbody>
                 </table>
+            }
+            @if (IsTimedCore(state))
+            {
+                <p class="end-row"><button id="core-end-workout" type="button" @onclick="() => OpenCoreEnd(state.Id)">End workout</button></p>
             }
             <details @key="state.Id" class="core-disclosure" data-motion-disclosure="@(active && !race ? string.Empty : null)">
                 <summary>Run details</summary>
@@ -390,19 +415,23 @@
     {
         <p role="alert">@(error ?? RunService.StartError)</p>
     }
-    @if (!showingFinish)
+    @if (!showingFinish && !focusedWork)
     {
         <nav class="destination-nav" aria-label="App">
             <button id="nav-training" type="button" aria-current="@(!showSettings && !showHistory ? "page" : null)" @onclick="ShowTraining">Training</button>
             <button id="nav-history" type="button" aria-current="@(showHistory ? "page" : null)" @onclick="() => OpenHistory(null)">History</button>
-            <button id="nav-settings" type="button" aria-current="@(showSettings ? "page" : null)" @onclick="OpenSettingsDestination">Settings</button>
+            @if (!trainingSettings)
+            {
+                <button id="nav-settings" type="button" aria-current="@(showSettings ? "page" : null)" @onclick="OpenSettingsDestination">Settings</button>
+            }
         </nav>
     }
 </main>
 
 @if (dialogMode is not null)
 {
-    <dialog id="core-dialog" aria-labelledby="core-dialog-title">
+    <dialog id="core-dialog" aria-labelledby="core-dialog-title"
+        aria-describedby="@(EndingCore ? "core-end-description" : null)">
         <h2 id="core-dialog-title" tabindex="-1">@DialogTitle</h2>
         @if (dialogError is not null) { <p role="alert">@dialogError</p> }
         @if (dialogMode == "end-ghost")
@@ -410,6 +439,28 @@
             <h3>Incomplete route</h3><p>Your recording will be saved as incomplete. It cannot become a route record.</p>
             <button type="button" class="primary" @onclick="ConfirmGhostEnd">End and save</button>
             <button type="button" @onclick="CloseDialog">Keep racing</button>
+        }
+        else if (dialogMode == "end-core")
+        {
+            <p id="core-end-description">@(RunService.Snapshot?.Paused == true
+                ? "The workout is paused. Keep Running returns to the paused workout."
+                : "Save keeps the recorded part of this workout.")</p>
+            @if (endingCorePending) { <p role="status">Saving recorded part…</p> }
+            <div class="actions">
+                <button id="core-keep-running" type="button" class="primary" autofocus disabled="@endingCorePending" @onclick="CloseDialog">Keep Running</button>
+                <button type="button" disabled="@endingCorePending" @onclick="() => ConfirmCoreEnd(false)">Save</button>
+                <button id="core-show-discard" type="button" class="destructive" disabled="@endingCorePending" @onclick="ShowCoreDiscard">Discard</button>
+            </div>
+        }
+        else if (dialogMode == "discard-core")
+        {
+            <p id="core-end-description">The recorded part of this workout will be lost. This can’t be undone.</p>
+            @if (endingCorePending) { <p role="status">Discarding workout…</p> }
+            <div class="actions">
+                <button id="core-cancel-discard" type="button" class="primary" disabled="@endingCorePending" @onclick="CancelCoreDiscard">Cancel</button>
+                <button type="button" class="destructive" disabled="@(endingCorePending || discardFailure?.CanRetry == false)"
+                    @onclick="() => ConfirmCoreEnd(true)">@(discardFailure is null ? "Confirm Discard" : "Retry Discard")</button>
+            </div>
         }
         else if (dialogMode == "audio")
         {

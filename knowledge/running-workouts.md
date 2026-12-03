@@ -103,6 +103,12 @@ C2.1 Easy retains the existing C2 continuous dose, targets, and settings. C2.3 R
 
 Acceptance: at 3:00 after Start, Pause for 20 seconds, Resume and run two minutes. Finish records 5:20 elapsed and 5:00 active; time does not end automatically at an Easy duration. A duplicate Finish cannot reopen or extend the ended phase. The persisted recording reopens with C2.3 identity, applied active time and elapsed finish intact.
 
+## Early end of a Core workout
+
+The [revision 10 decision](../design/decision.md#work-and-early-end-revision-10-approval) adds an explicit early-end command in the live view for a timed C1 or Easy session, while active or paused at any phase. Race and Ghost retain their own terminal actions. Showing or leaving the dialog makes no engine change. With the same live owner, Save captures the recorded part as Ended early with its actual supported time, measurements and completed intervals. An open work or recovery interval is not marked completed because of Save. Preserve appropriate final partial measurements and gaps; do not extend the clock or invent missing samples. Explicit early Save is distinct from normal completion, a Race Finish and an interrupted prefix. Confirmed Discard abandons only the identified current recording. Stale and duplicate commands never affect a different run or replace a terminal outcome that already won.
+
+Acceptance: after one completed work interval and part of the next, Save from either an active or paused session. Reopen the result and verify Ended early and exactly one completed effort with the actual recorded partial data. Repeat with Discard and verify the owner is released without a result while pre-existing History remains intact. Back and Keep Running do not change the live owner or its pause state.
+
 ## Core split policy
 
 New C1 starts, including shortcuts, freeze the Intervals split policy. Each actual Work or Recovery phase is one split in plan order. A GPS edge accepted across a Work/Recovery boundary contributes distance on both sides in proportion to supported active time. A saved interrupted prefix includes its actual final partial phase when it has positive active time. Warm-up, cool-down and pauses are excluded. Phase changes advance the split used by deviation coaching. Periodic summaries retain their separate triggers.
