@@ -42,7 +42,16 @@ The system assumes enough experience to choose a suitable exercise and judge mov
 
 M follows strength; it is not a fifth rotation step. There are no fixed weekly quotas or scheduled rest days. Life will supply some interruptions, and you should deliberately choose rest when recovery requires it. Normally continue with the next step afterward rather than compressing missed work into the next few days.
 
-The benefit is simple resumption. The cost is that order does not control frequency. A rotation completed over fourteen days supplies less exposure per week than the same rotation completed over seven. Repeatedly restarting at C1 can also quietly remove strength or easy conditioning. Look at completed work, not just the balanced sequence on paper.
+**Check the dose if progress stalls.** Count days between equivalent points in the rotation, such as the start of one C1 and the next. Multiply the work actually completed by 7 and divide by elapsed days for a weekly average. Over several rotations use the totals for the whole period. Count a set per leg as one exposure for each leg.
+
+| Completed work in one standard rotation with C1.2 | 7 days | 10 days | 14 days |
+|---|---:|---:|---:|
+| Four RDL sets, per week | 4 | 2.8 | 2 |
+| Two horizontal pull sets, per week | 2 | 1.4 | 1 |
+| Fifteen hard interval minutes, per week | 15 | 10.5 | 7.5 |
+| Forty-five easy C2 minutes, per week | 45 | 31.5 | 22.5 |
+
+The squat also gets four sets per rotation per leg. Each direction of pushing and pulling gets two. Movement counts overlap across muscles. Use the comparison to spot missed work or long gaps, without adding catch-up sessions.
 
 This matters because adaptations need an ongoing stimulus. Detraining research describes cardiovascular and metabolic changes when training becomes insufficient, with the response depending on prior training and the interruption. It supports paying attention to lost exposure, not a universal countdown after which all fitness disappears. LOOP's no-catch-up rule is a practical load-management choice: resume useful work without trying to repay the calendar. [17](#ref-17)
 
@@ -79,7 +88,7 @@ There is no recovery after the final work effort. Keep the purpose of the select
 
 Maximal effort is also a skill and a loading demand. Use appropriate conditions and sufficient preparation. SIT is not an automatic progression for someone unfamiliar with sprinting or returning from a layoff. More repetitions are not necessarily a better session if quality or tolerance deteriorates.
 
-**Aerobic HIIT makes room for sustained hard work.** A three-minute effort gives breathing and cardiovascular demand time to develop while asking for a pace or output that can be repeated. Do not turn the first repetition into a sprint that determines the rest of the session.
+**Aerobic HIIT makes room for sustained hard work.** For C1.2, aim for five repeatable efforts at a controlled hard pace that you can hold through the last effort. Jog very easily between running efforts or use equivalent easy movement. When all five are steady and recovery is good, try a small increase in sustainable pace before adding repetitions. Five three-minute efforts with four two-minute recoveries give 23 minutes of work and recovery. Four four-minute efforts with three three-minute recoveries would add one hard minute and one easy minute. The available sprint comparisons do not settle which of these two aerobic formats works better.
 
 Research comparing aerobic intervals with sprint formats is a useful counterweight to the idea that harder and shorter always wins. In well-trained men, Hov and colleagues found larger VO₂max improvements with four four-minute aerobic intervals than with the tested sprint protocols, while running performance improved across groups. The lesson is to match the format to the objective, not declare one interval family best for everything. [4](#ref-4) Seiler's cycling comparisons likewise show that intensity and accumulated work interact: the middle-duration format produced the strongest combined improvement across selected outcomes. That is a programming argument for considering the whole session rather than its peak intensity alone. [6](#ref-6)
 
@@ -146,38 +155,38 @@ Use scalable bodyweight rows, push-ups, pull-ups and suitable pressing/squat pro
 
 ### Two hard sets: enough effort to make the small dose useful
 
-A small session still needs a meaningful stimulus. LOOP uses two demanding working sets per exercise to keep the prescription repeatable, with technical failure as a simple endpoint. This is a deliberate balance of effort, volume and decision cost.
+**Leave about two clean repetitions in reserve (RIR) on the first set and one or two on the second.** Keep about two on both sets of RDLs and pistol squats. Ask how many more repetitions you could perform with the same range, posture and control. Choose a lighter load or easier variation if that margin disappears early.
 
-Technical failure means another complete repetition would no longer meet the intended range, posture and stability. Stop at the last clean repetition. Do not provoke an unsafe failed lift, continue an RDL after losing position or force a painful range. Balance or technique can bring the set to its endpoint before momentary muscular failure; the two are not interchangeable.
+Technical failure means the next repetition would compromise that standard. Treat it as a limit. Stop sooner if balance, grip or pain interferes. Never force a failed lift to check the estimate. A loss of balance can end a set well before muscular failure.
 
-The useful simplicity is that repetitions can respond to the day. You do not have to predict a precise repetitions-in-reserve (RIR) value or force a preset daily count. You still choose an appropriate variation or load, rest sufficiently and judge readiness. Autoregulation removes one estimate, not all judgement.
+In an eight-week trial of trained adults [29](#ref-29), average quadriceps thickness increased similarly with failure and 1–2 RIR, while lifting speed and repetitions fell more during failure training. A paired arm study [30](#ref-30) estimated a small difference favouring failure with uncertainty in both directions. LOOP uses a small reserve to balance effort and recovery. These trials did not test the whole rotation.
 
 Recent low-volume evidence gives this choice more context than a simple claim that failure either matters or does not. In *Without Fail*, trained men and women performed one set of nine exercises twice weekly for eight weeks, using failure or two repetitions in reserve. Both approaches improved most outcomes. Some hypertrophy findings modestly favored failure, while strength and local endurance improved similarly and the power finding was uncertain. [26](#ref-26)
 
-Exploratory meta-regressions also associate closer estimated proximity to failure with greater hypertrophy, while showing a negligible relationship with strength gains. The estimates and modest model fit leave uncertainty about the exact relationship. Adjusting for volume in those analyses is not the same as directly testing whether failure has a special advantage in low-volume programmes. [27](#ref-27)
-
-For training, separate the goals. High effort can be useful when only a few sets are performed, particularly when muscle growth matters. That does not make every set to muscular failure necessary for strength, or establish LOOP's technical endpoint as the best universal method. Broader failure-versus-non-failure comparisons have not shown a clear overall advantage across outcomes. [11](#ref-11)
-
-Volume remains relevant. Weekly-volume research associates more resistance-training work with greater muscle growth across the studied ranges. Two sets per exercise in an irregular rotation should not be mistaken for an optimal weekly hypertrophy dose. If maximizing muscle size becomes the priority, review the amount of work rather than expecting effort alone to solve every limitation. [10](#ref-10)
+In a comparison of one, three and five sets [31](#ref-31), some muscle growth outcomes favoured higher volume without clear differences in strength gains. Two sets are a starting dose. If a movement stalls for three comparable exposures, first check frequency, rest and technique. With good recovery, try a third set for that movement alone after the two rounds. Keep the same reserve as on set two. Reassess progress and session length before expanding further.
 
 ### Rest to preserve the next set
 
 Start with roughly **60 seconds between exercises**. Extend rest when breathing, grip, concentration or local fatigue would compromise the next set. Allow around **15–30 seconds or longer between sides** when useful. The circuit is not a conditioning race.
 
-Sixty seconds is a practical starting point, not a ceiling. Longer rest can better support maximal strength development in trained people. Also remember that moving between different exercises is not identical to repeating the same muscle task after the same interval. Let the quality of the upcoming work govern the decision. [12](#ref-12)
+Before repeating a heavy movement, allow at least roughly **2–3 minutes**, counting the time spent on other exercises. A full round will often provide more. Add time only if needed. A lower-body training trial [32](#ref-32) found similar adaptations in shorter sessions with about two minutes of fixed rest compared with self-selected rest. It did not test this circuit.
 
 ### Progress without changing what a clean repetition means
 
-| Situation | Working reference | Progression trigger |
-|---|---|---|
-| Loaded strength work | 6–10 controlled repetitions | A small load increase when both sets reach roughly 8–10 clean repetitions at technical failure |
-| Bodyweight work | A variation appropriate to current capacity | Increase difficulty or add load when both sets reach 20 clean repetitions |
-| Pistol progression | Comparable control, assistance and range | Adjust support or difficulty before added load when needed |
-| Any progression | Maintain range, posture and stability | Reassess when extra load produces shortcuts rather than comparable work |
+**Double progression.** Choose a load or variation that allows the target reserve within the range. Build clean repetitions first. Once both working sets reach the top with the intended reserve, increase the challenge by one small step. If testing an extra set, require the same quality and upper target there too.
+
+| Exercise | Clean repetitions per set | Next step |
+|---|---:|---|
+| Loaded RDL | 5–8 | Add about 2–5% when practical |
+| Pistol progression | 5–8 per leg | Reach the target on both legs, then reduce assistance or add a little load |
+| Horizontal pull and both presses | 6–12 | Use a harder variation or add a little load |
+| Vertical pull | 5–10 | Reduce assistance or add a little load |
+
+For example, keep a 60 kg RDL at 60 kg while 6 + 5 becomes 7 + 6, then 8 + 7. At 8 + 8 with two clean repetitions left in each set, try 62.5 kg next time.
 
 Repetitions commonly fall after a load increase. That is compatible with progress. More momentum, a shortened range or a less demanding setup is a different task, so do not compare it as if only capacity changed.
 
-Progressive resistance is well supported across varied arrangements. The exact repetition triggers above are LOOP's practical rules, not biological thresholds. Keep them simple enough to use, then retain the same quality standards long enough to interpret the result. [2](#ref-2)
+A paired knee-extension trial [33](#ref-33) found greater muscle growth with progressive overload than with unchanged loading. Effort and total work also differed. These ranges, increments and review points are practical choices that can be adjusted as more evidence becomes available.
 
 ## M: combine movement after the strength work is done
 
@@ -271,7 +280,7 @@ The key compromises are worth keeping visible:
 | Multiple interval options plus steady work | Different conditioning emphases | Whether the selected dose serves the purpose and recovery |
 | Calisthenics as primary strength method | Body control, relative strength and simpler setup | Safe pulling equipment and sufficient resistance |
 | Loaded RDL complement | Straightforward progressive hinge loading | Suitable weights, technique and fatigue |
-| Two demanding sets with technical failure | A small, high-effort prescription without RIR estimates | Quality, fatigue and enough volume for the goal |
+| Two demanding sets with 1–2 clean repetitions in reserve | Repeatable effort with room for recovery | Accuracy of the estimate, technique and actual training volume |
 | Short M after strength | Combined-task practice without another session | Recovery and the quality of subsequent work |
 | Small jump/mobility exposure | Attention to selected gaps | Whether the exposure is enough and remains useful |
 | Voluntary self-reference | Meaningful feedback and challenge | Pressure, intensity drift and contextual interpretation |
@@ -395,3 +404,23 @@ Evaluate the system by participation, actual dose, changes in useful performance
 <a id="ref-28"></a>
 
 28. Kikuchi N, Nakazato K. Low-load bench press and push-up induce similar muscle hypertrophy and strength gain. *Journal of Exercise Science & Fitness*. 2017;15(1):37–42. [doi:10.1016/j.jesf.2017.06.003](https://doi.org/10.1016/j.jesf.2017.06.003).
+
+<a id="ref-29"></a>
+
+29. Similar muscle hypertrophy following eight weeks of resistance training to momentary muscular failure or with repetitions-in-reserve in resistance-trained individuals. [PubMed 38393985](https://pubmed.ncbi.nlm.nih.gov/38393985/).
+
+<a id="ref-30"></a>
+
+30. Elbow flexor adaptations to failure versus repetitions in reserve. [PubMed 42784046](https://pubmed.ncbi.nlm.nih.gov/42784046/).
+
+<a id="ref-31"></a>
+
+31. Resistance training volume enhances muscle hypertrophy but not strength in trained men. [PubMed 30153194](https://pubmed.ncbi.nlm.nih.gov/30153194/).
+
+<a id="ref-32"></a>
+
+32. Freedom of choice? Effects of self-selected rest intervals on muscular adaptations. [PubMed 42994440](https://pubmed.ncbi.nlm.nih.gov/42994440/).
+
+<a id="ref-33"></a>
+
+33. Time course of muscle hypertrophy with and without progressive overload. [PubMed 42880344](https://pubmed.ncbi.nlm.nih.gov/42880344/).

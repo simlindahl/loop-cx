@@ -20,7 +20,8 @@ The current #97 genre is an independent, evidence-based [training reference](tra
 
 Review acceptance:
 - From Settings, open What is LOOP?, read Get started, then return to the introduction and Settings without a new main tab.
-- Explain C1 → S1 + M → C2 → S2 + M, all four workout cards, safe technical failure, gym/home substitutions and continuing after interruptions.
-- Keep two working sets to technical failure as the Core default; identify this as a design choice rather than a universal research requirement.
+- Explain C1 → S1 + M → C2 → S2 + M, all four workout cards, safe stopping cues, gym/home substitutions and continuing after interruptions.
+- Explain the [Core strength prescription](training/system.md#strength-s1-and-s2) as a practical starting point. Show two working sets, the clean repetitions kept in reserve and technical failure as a limit. Explain when to increase difficulty, how other stations count toward rest and how to review actual training frequency without adding quotas.
+- Check the guide against a 60 kg RDL example. At 8 + 7 keep the load. At 8 + 8 with two clean repetitions left on both sets, try a small increase. Never progress by shortening the movement.
 - Explanations remain usable offline. External source links are clearly identified. No private second-brain links or personal race data appear.
 - Proposed views use Basalt, local Space Grotesk, visible navigation labels and wrapping text. Static review does not establish Android accessibility or screen-reader behavior.
