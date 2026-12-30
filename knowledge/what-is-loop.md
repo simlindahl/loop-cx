@@ -100,7 +100,9 @@ If a movement stalls for three comparable exposures, check how often you trained
 
 For example, add one RDL set after each strength session and trim M by the same time, including rest. That gives six sets per rotation instead of four. Keep two clean repetitions in reserve. After 4–6 weeks, go back to two sets per session unless clean repetitions or load improve at the same reserve. Go back sooner if recovery suffers.
 
-**More time?** Try one change at a time. First build an optional easy run gradually towards 45–60 minutes. Keep the four Core steps unchanged.
+**More time?** First try extending C2 from 45 to 50 conversational minutes. Try 55 and optionally 60 only when recovery and the next workouts feel normal. Stay at any comfortable duration or go back a step if fatigue lingers or performance drops. Keep strength and C1 steady. Consider another easy outing only later.
+
+For example, five rotations in four weeks average 1.25 per week. With C1.2 and two sets per exercise, that averages five RDL sets and 18.75 hard minutes weekly. Extending C2 from 45 to 60 minutes raises easy C2 time from 56.25 to 75 minutes per week. The [examples for 1–1.5 rotations](training/system.md#when-more-time-becomes-available) illustrate the arithmetic without setting a weekly target.
 
 For experienced runners prioritizing aerobic power, a separate six-week trial can test two hard runs per week in total, including C1.2. Keep the familiar 5 × 3 format, allow at least 48 hours between hard runs and count hard tests too. Skip the second run if you have not recovered. Resume the usual rotation after six weeks or sooner for pain, lingering fatigue or worse running or lifting. The [frequency studies](training/system.md#when-more-time-becomes-available) used a different format, so this is an experiment.
 

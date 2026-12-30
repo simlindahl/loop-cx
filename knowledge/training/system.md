@@ -259,7 +259,19 @@ No supplement is required. Creatine monohydrate is an optional aid for relevant 
 <a id="voluntary-challenge-and-self-competition"></a>
 ### When more time becomes available
 
-Choose one change at a time. For endurance, first add a short easy outing if recovery permits. Gradually build it towards 45–60 conversational minutes while keeping C2 easy. Compare pace at a similar effort on the same route after 4–6 weeks. Scale back if the extra time costs more recovery than it returns.
+**Extend C2 before adding another outing.** If the usual 45 conversational minutes feel comfortable and recovery is good, try 50. Stay there until the next strength and interval sessions feel normal. Apply the same check before trying 55 and optionally 60 minutes. You can stay at 45 or any comfortable duration. Keep the two working sets and your chosen C1 format steady while testing the change.
+
+Here is what 1–1.5 rotations per week can look like over several weeks. Each example assumes C1.2 every rotation (5 × 3 minutes with two minutes of easy recovery between efforts) and two RDL sets in each strength session.
+
+| Weekly average | 1 rotation | 1.25 rotations | 1.5 rotations |
+|---|---:|---:|---:|
+| Strength sessions | 2 | 2.5 | 3 |
+| RDL working sets | 4 | 5 | 6 |
+| Hard C1.2 minutes | 15 | 18.75 | 22.5 |
+| C2 minutes at 45 per outing | 45 | 56.25 | 67.5 |
+| C2 minutes at 60 per outing | 60 | 75 | 90 |
+
+These are examples, not quotas. Five rotations in four weeks average 1.25 per week. Extending C2 from 45 to 60 adds 75 easy minutes over those four weeks without another session. Return to the last comfortable duration if fatigue lingers or lifting or running declines. After 4–6 weeks compare pace at similar effort on the same route and judge whether the benefit warrants the time. Consider another short easy outing only if more endurance work still fits. Keep any selective third strength set as a separate experiment.
 
 If aerobic power is the priority and regular running is already comfortable, a separate six-week experiment can test **two hard runs per week in total**, including C1.2. Use the familiar 5 × 3 minutes with two minutes of easy jogging between efforts. Keep easy running and strength stable. Leave at least 48 hours between hard runs and protect the next leg session. Count races and hard tests toward that total. Skip the second run if recovery is incomplete. Return to the usual rotation for persistent fatigue, pain or declining running or lifting performance. End the trial after six weeks and reassess. Both options leave the four Core steps unchanged.
 
