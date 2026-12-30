@@ -29,7 +29,7 @@ This guide explains the [LOOP training reference](training/system.md), an indepe
 
 There is no compulsory Monday start or fixed rest-day schedule. Write down the next step. After rest or interruption, normally continue there; do not repay missed sessions. You can restart at C1 when practical, but repeatedly doing so can quietly remove strength or easy work.
 
-**Why a rotation?** It reduces rescheduling decisions when life interrupts. It specifies order, not sufficient weekly dose: completing the sequence over fourteen days gives less exposure than completing it over seven. Actual training and recovery matter more than a balanced diagram.
+**How much work fits?** A rotation has no deadline. For an optional weekly average, multiply completed work by 7 and divide by the number of days between successive C1 starts. Four RDL sets over ten days average 2.8 sets per week. Use that information to spot long gaps. Continue with the next step without trying to catch up.
 
 ### 2. Choose familiar movements and a safe load
 
@@ -46,9 +46,9 @@ Calisthenics is LOOP's primary strength method: use bodyweight variations you co
 
 Do not improvise hanging anchors from furniture or door handles. If a pattern cannot be performed safely, acknowledge a temporary compromise rather than treating every substitute as identical.
 
-Core uses **two working sets per exercise**, with the next complete repetition no longer possible at the intended range, posture and control: technical failure. End at the last clean repetition. Do not attempt an unsafe failed lift, force pain or continue after losing position. Practice unfamiliar movements before hard sets; reduce load/dose or leave clean repetitions available when needed. Stop for concerning symptoms such as chest pain, faintness or unusual severe breathlessness and seek appropriate help.
+Core starts with **two working sets per exercise**. Finish set one feeling you could do two more clean repetitions. Leave one or two on set two. For RDLs and pistol squats, keep two on both sets. This margin is called repetitions in reserve (RIR).
 
-**Why this small dose and stopping rule?** Two high-effort sets keep the session simple. Technical failure lets the repetition count respond to the day without estimating repetitions in reserve or forcing a preset daily total. You still judge readiness, rest and safe execution, and use the simple load/variation progression. Recent single-set research suggests modest muscle-growth advantages can occur with failure, without a clear strength advantage; it does not prove technical failure is universally best or validate this exact routine. The [training reference](training/system.md#strength-s1-and-s2) explains the low-volume evidence and its limits.
+**Why stop there?** The aim is hard work you can repeat. Technical failure is the point where another repetition would cost you range, posture or control. Stay short of it. Practise unfamiliar movements first and stop if pain, balance or grip interferes. Never test the margin by attempting an unsafe repetition. Stop for concerning symptoms such as chest pain, faintness or unusual severe breathlessness and seek appropriate help. The [training reference](training/system.md#strength-s1-and-s2) explains the evidence and its limits.
 
 ### 3. Complete the next suitable session
 
@@ -62,7 +62,7 @@ Returning after a layoff? Rebuild tolerance with familiar work before treating t
 | C1.2 · Aerobic intervals | 5 × 3 min controlled hard, 2 min between | 30 min |
 | C1.3 · Threshold intervals | 3 × 6 min controlled sustained effort, 3 min between | 31 min |
 
-Choose one, not all three before moving on. The first emphasizes repeated sprint effort, the second sustained hard aerobic work, the third sustainable threshold-related practice. They overlap; the names do not prove your individual physiological threshold.
+Choose one format and move on. For C1.2, aim for five controlled hard efforts at a pace you can sustain through the last one. Jog very easily between runs. Increase sustainable pace gradually when all five feel repeatable. The first emphasizes repeated sprint effort, the second sustained hard aerobic work, the third sustainable threshold-related practice. They overlap; the names do not prove your individual physiological threshold.
 
 The default includes four minutes progressive warm-up and three minutes easy cool-down; readiness can need more. Extend preparation when necessary, particularly before maximal sprinting. No timer establishes that you are safe or ready. SIT is not an automatic next level for someone unfamiliar with sprinting. Counts can be adapted within the [running-workout bounds](running-workouts.md#pass-och-statistik); work/recovery lengths remain fixed and there is no recovery after the final effort. The [reference's conditioning section](training/system.md#c1-one-interval-option-per-c1-step) explains why these formats and practical doses were chosen without treating the bounds as physiological thresholds.
 
@@ -72,7 +72,7 @@ Heart-rate zone intent is not a measured result. Do not accelerate a short effor
 
 Warm up, rehearse and ramp the load. When appropriate, include 3 × 3 standing long jumps before strength; omit/scale when unfamiliar, fatigued, painful or without safe landings.
 
-Do two rounds: **RDL → horizontal pull → pistol progression → horizontal push**. One working set of each per round gives two per exercise, and two per leg for the squat. Rest around 60 seconds as a starting point, longer when quality requires it. Pause between legs as needed. The circuit is not against a conditioning clock.
+Do two rounds: **RDL → horizontal pull → pistol progression → horizontal push**. One working set of each per round gives two per exercise, and two per leg for the squat. Start with around 60 seconds between exercises. Allow at least about 2–3 minutes before repeating a heavy movement, including time on other exercises. Take longer if needed. Pause between legs as needed. The circuit is not against a conditioning clock.
 
 #### C2 · Easy conditioning
 
@@ -84,7 +84,7 @@ Running is useful when tolerated; Core also permits rowing/cycling. Those altern
 
 Warm up and rehearse. When appropriate, use 3 × 3 controlled vertical jumps with the same quality/safety limits.
 
-Do two rounds: **pistol progression → vertical pull → RDL → vertical push**. Use the same set/rest/technical-failure rules. Repeating the hinge/squat supplies another exposure; changing pull/push direction broadens the work.
+Do two rounds: **pistol progression → vertical pull → RDL → vertical push**. Use the same two rounds, rest and reserve as in S1. Repeating the hinge/squat supplies another exposure; changing pull/push direction broadens the work.
 
 #### M · A short mixed finish after either strength session
 
@@ -94,7 +94,9 @@ Use roughly **10–15 minutes** of manageable varied conditioning after strength
 
 ### 4. Continue and adapt
 
-Record the version/load, clean repetitions and one useful note; then note the next step. Progress when the same work becomes easier with comparable quality. Loaded strength uses a pragmatic 6–10-repetition range; a small increase can follow when both sets reach roughly 8–10 clean repetitions. For bodyweight, progress when both sets reach 20. A shorter movement is not automatically progress.
+**Double progression.** Aim for 5–8 clean repetitions for RDLs and pistols (per leg), 5–10 for vertical pulls and 6–12 for horizontal pulls and both presses. Keep the range and support consistent. Build repetitions first, then increase the challenge when both sets reach the top with the intended reserve. For example, keep 60 kg after 8 + 7 RDLs. After 8 + 8 with two clean repetitions left in each set, try 62.5 kg. Fewer repetitions at the new weight are normal.
+
+If a movement stalls for three comparable exposures, check how often you trained, how well you rested and whether technique changed. If recovery is good, try one extra set for that movement alone after the two rounds. Keep the same reserve and require the upper target on all sets before progressing.
 
 One difficult day is not a trend. Sleep, stress, food, illness and previous work affect performance. Rest, reduce load/dose, shorten conditioning or omit M when needed. A smaller session can preserve continuity without being equivalent to a full one. If limited time persists, review the actual accumulated dose rather than relying on the rotation's label.
 
