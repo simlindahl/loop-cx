@@ -42,7 +42,7 @@ The system assumes enough experience to choose a suitable exercise and judge mov
 
 M follows strength; it is not a fifth rotation step. There are no fixed weekly quotas or scheduled rest days. Life will supply some interruptions, and you should deliberately choose rest when recovery requires it. Normally continue with the next step afterward rather than compressing missed work into the next few days.
 
-**Check the dose if progress stalls.** Count days between equivalent points in the rotation, such as the start of one C1 and the next. Multiply the work actually completed by 7 and divide by elapsed days for a weekly average. Over several rotations use the totals for the whole period. Count a set per leg as one exposure for each leg.
+**Establish a baseline before changing the dose.** Keep two rotations unchanged. Note the dates, sets by movement, hard and easy minutes, session length and how well you recover. Count days between equivalent points in the rotation, such as the start of one C1 and the next. Multiply the work actually completed by 7 and divide by elapsed days for a weekly average. Over several rotations use the totals for the whole period. Count a set per leg as one exposure for each leg.
 
 | Completed work in one standard rotation with C1.2 | 7 days | 10 days | 14 days |
 |---|---:|---:|---:|
@@ -163,7 +163,9 @@ In an eight-week trial of trained adults [29](#ref-29), average quadriceps thick
 
 Recent low-volume evidence gives this choice more context than a simple claim that failure either matters or does not. In *Without Fail*, trained men and women performed one set of nine exercises twice weekly for eight weeks, using failure or two repetitions in reserve. Both approaches improved most outcomes. Some hypertrophy findings modestly favored failure, while strength and local endurance improved similarly and the power finding was uncertain. [26](#ref-26)
 
-In a comparison of one, three and five sets [31](#ref-31), some muscle growth outcomes favoured higher volume without clear differences in strength gains. Two sets are a starting dose. If a movement stalls for three comparable exposures, first check frequency, rest and technique. With good recovery, try a third set for that movement alone after the two rounds. Keep the same reserve as on set two. Reassess progress and session length before expanding further.
+In a comparison of one, three and five sets [31](#ref-31), some muscle growth outcomes favoured higher volume without clear differences in strength gains. Two sets are a starting dose. If a movement stalls for three comparable exposures, first check frequency, rest and technique. With good recovery, try a third set for that movement alone after the two rounds. Keep the same reserve as on set two. For example, one extra RDL set after each of S1 and S2 takes the rotation from four sets to six. Keep two clean repetitions in reserve. Shorten M by the time the set and recovery take, preserving rest and preparation. If the time does not fit, keep two sets. After 4–6 weeks compare clean repetitions at the same load or load at the same repetitions and reserve. Return to two sets if there is no useful gain, or sooner if recovery or other sessions suffer.
+
+In 24 athletes, six and nine hard weekly sets produced greater squat and bench press strength gains than three, with no clear difference between six and nine [34](#ref-34). This supports testing more volume selectively. Six RDL sets per rotation average only 4.2 per week over ten days. The study did not test that prescription.
 
 ### Rest to preserve the next set
 
@@ -255,6 +257,16 @@ Keep moving outside formal sessions too. **7,000 steps on ordinary days** is a h
 No supplement is required. Creatine monohydrate is an optional aid for relevant strength/repeated high-intensity aims; **3–5 g/day** is a commonly used maintenance amount. [20](#ref-20) Vitamin D depends on need, food sources should precede an automatic omega-3 capsule, and caffeine's possible utility needs balancing against sleep and unwanted effects. Medicines, medical conditions or pregnancy warrant individual consideration. Calm breathing or enjoyable activity can help someone settle without proving a special autonomic reset.
 
 <a id="voluntary-challenge-and-self-competition"></a>
+### When more time becomes available
+
+Choose one change at a time. For endurance, first add a short easy outing if recovery permits. Gradually build it towards 45–60 conversational minutes while keeping C2 easy. Compare pace at a similar effort on the same route after 4–6 weeks. Scale back if the extra time costs more recovery than it returns.
+
+If aerobic power is the priority and regular running is already comfortable, a separate six-week experiment can test **two hard runs per week in total**, including C1.2. Use the familiar 5 × 3 minutes with two minutes of easy jogging between efforts. Keep easy running and strength stable. Leave at least 48 hours between hard runs and protect the next leg session. Count races and hard tests toward that total. Skip the second run if recovery is incomplete. Return to the usual rotation for persistent fatigue, pain or declining running or lifting performance. End the trial after six weeks and reassess. Both options leave the four Core steps unchanged.
+
+Two six-week studies used 4 × 4 minutes. The exploratory runner study had imprecise estimates [35](#ref-35). In male university students, two and three weekly sessions gave similar changes on most measures, with lower completion at three [36](#ref-36). Frequency also changed total work. Neither study established an optimal frequency for 5 × 3 alongside strength training.
+
+**Pick a repeatable check.** A comparable 5 km time and easy pace are performance indicators. Neither measures VO₂max directly. For general capacity, compare the best of three standing long jumps after the same warm-up or time a controlled 40 m farmer carry using the same load, course and technique. Use existing sessions where practical.
+
 ## Let challenge support the training, not take it over
 
 Capacity and health are not the only reasons to train. Mastery, variety and personally meaningful feedback can make practice engaging. Comparing a familiar task with your own earlier execution gives progress a concrete reference without ranking people with different opportunities or previous training.
@@ -424,3 +436,15 @@ Evaluate the system by participation, actual dose, changes in useful performance
 <a id="ref-33"></a>
 
 33. Time course of muscle hypertrophy with and without progressive overload. [PubMed 42880344](https://pubmed.ncbi.nlm.nih.gov/42880344/).
+
+<a id="ref-34"></a>
+
+34. Effects of Different Weekly Set Volumes on Strength and Perceptual Responses in Athletes. [PubMed 38729165](https://pubmed.ncbi.nlm.nih.gov/38729165/).
+
+<a id="ref-35"></a>
+
+35. Impact of weekly frequency of high-intensity interval training on cardiorespiratory, metabolic, and performance measures in recreational runners – An exploratory study. [PubMed 40976973](https://pubmed.ncbi.nlm.nih.gov/40976973/).
+
+<a id="ref-36"></a>
+
+36. Study on the effects of 4 × 4 min high-intensity interval training frequency on cardiorespiratory function, metabolic indices, and exercise performance in male university students. [PubMed 42534295](https://pubmed.ncbi.nlm.nih.gov/42534295/).
