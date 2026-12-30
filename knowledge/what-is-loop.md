@@ -29,7 +29,7 @@ This guide explains the [LOOP training reference](training/system.md), an indepe
 
 There is no compulsory Monday start or fixed rest-day schedule. Write down the next step. After rest or interruption, normally continue there; do not repay missed sessions. You can restart at C1 when practical, but repeatedly doing so can quietly remove strength or easy work.
 
-**How much work fits?** A rotation has no deadline. For an optional weekly average, multiply completed work by 7 and divide by the number of days between successive C1 starts. Four RDL sets over ten days average 2.8 sets per week. Use that information to spot long gaps. Continue with the next step without trying to catch up.
+**How much work fits?** A rotation has no deadline. Before changing anything, use two normal rotations to note actual sets, hard and easy minutes, time and recovery. For an optional weekly average, multiply completed work by 7 and divide by the number of days between successive C1 starts. Four RDL sets over ten days average 2.8 sets per week. Use that information to spot long gaps. Continue with the next step without trying to catch up.
 
 ### 2. Choose familiar movements and a safe load
 
@@ -97,6 +97,14 @@ Use roughly **10–15 minutes** of manageable varied conditioning after strength
 **Double progression.** Aim for 5–8 clean repetitions for RDLs and pistols (per leg), 5–10 for vertical pulls and 6–12 for horizontal pulls and both presses. Keep the range and support consistent. Build repetitions first, then increase the challenge when both sets reach the top with the intended reserve. For example, keep 60 kg after 8 + 7 RDLs. After 8 + 8 with two clean repetitions left in each set, try 62.5 kg. Fewer repetitions at the new weight are normal.
 
 If a movement stalls for three comparable exposures, check how often you trained, how well you rested and whether technique changed. If recovery is good, try one extra set for that movement alone after the two rounds. Keep the same reserve and require the upper target on all sets before progressing.
+
+For example, add one RDL set after each strength session and trim M by the same time, including rest. That gives six sets per rotation instead of four. Keep two clean repetitions in reserve. After 4–6 weeks, go back to two sets per session unless clean repetitions or load improve at the same reserve. Go back sooner if recovery suffers.
+
+**More time?** Try one change at a time. First build an optional easy run gradually towards 45–60 minutes. Keep the four Core steps unchanged.
+
+For experienced runners prioritizing aerobic power, a separate six-week trial can test two hard runs per week in total, including C1.2. Keep the familiar 5 × 3 format, allow at least 48 hours between hard runs and count hard tests too. Skip the second run if you have not recovered. Resume the usual rotation after six weeks or sooner for pain, lingering fatigue or worse running or lifting. The [frequency studies](training/system.md#when-more-time-becomes-available) used a different format, so this is an experiment.
+
+Compare a similar 5 km effort or easy pace under similar conditions. Neither directly measures VO₂max. For broader capacity, track the best of three standing long jumps or time a controlled 40 m carry at the same load.
 
 One difficult day is not a trend. Sleep, stress, food, illness and previous work affect performance. Rest, reduce load/dose, shorten conditioning or omit M when needed. A smaller session can preserve continuity without being equivalent to a full one. If limited time persists, review the actual accumulated dose rather than relying on the rotation's label.
 
