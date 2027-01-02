@@ -19,6 +19,16 @@ Minimalism asks what earns its place. Pareto helps prioritize the work that matt
 
 Humor adds perspective, warmth and playfulness. Take the training seriously without treating an interrupted week or imperfect performance as a verdict on yourself. Leave room for curiosity and the pleasure of movement. These are the system's values; they are not scientific evidence for a particular training dose. The physiological reasoning and research qualifications below remain separate.
 
+### Balance effort, volume and recovery
+
+> Want to improve? Push yourself a little. Short on time? Push a little harder. But don’t burst a gasket. That’s just silly.
+
+A little more effort can sometimes make up for less volume. Near your limit, the extra benefit may be small while the cost in recovery keeps rising. Let the purpose of the session guide the tradeoff.
+
+- **Short on time?** Do less and work a little harder if it still serves the goal. Keep easy sessions easy.
+- **Struggling to recover?** Ease off and trim the volume as needed.
+- **Making steady progress?** Keep the dose as it is.
+
 ## Build a broad base without trying to maximize everything
 
 Strength, endurance and movement skill support each other, but one does not stand in for the others. A strong person may lack running tolerance. A runner with good aerobic capacity may still need to practise carrying, hanging or controlling an unfamiliar movement. Broad preparation means covering these demands deliberately, not assuming one demanding session develops them all equally.
